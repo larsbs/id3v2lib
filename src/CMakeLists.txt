@@ -49,14 +49,15 @@ add_library(id3v2lib ${ID3V2_SRC} ${ID3V2_HEADERS})
 
 target_include_directories(id3v2lib
   PUBLIC
-    "${CMAKE_CURRENT_LIST_DIR}"
     "${CMAKE_CURRENT_LIST_DIR}/../include"
+  PRIVATE
+    "${CMAKE_CURRENT_LIST_DIR}"
 )
 
 set_target_properties(id3v2lib PROPERTIES C_STANDARD 99)
 
-target_compile_options(id3v2lib PUBLIC -Wall)
-target_compile_options(id3v2lib PUBLIC -g)
+target_compile_options(id3v2lib PRIVATE -Wall)
+target_compile_options(id3v2lib PRIVATE -g)
 
 install(
   TARGETS id3v2lib
