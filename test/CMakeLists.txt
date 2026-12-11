@@ -34,10 +34,18 @@ set_target_properties(main_test PROPERTIES C_STANDARD 99)
 
 target_compile_options(main_test PUBLIC -Wall)
 target_compile_options(main_test PUBLIC -g)
+# A Release build defines NDEBUG, which would remove every assert
+target_compile_options(main_test PRIVATE -UNDEBUG)
 
 target_link_libraries(main_test PRIVATE id3v2lib)
 
 file(
   COPY ${TEST_ASSETS}
   DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/extra"
+)
+
+add_test(
+  NAME main_test
+  COMMAND main_test
+  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
 )
