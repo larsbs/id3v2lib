@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+"
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: GitHub Release
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag is the version in CMakeLists.txt
+        run: grep -Fqx "project(id3v2lib VERSION $VERSION)" CMakeLists.txt
+      - name: Take the release notes from CHANGELOG.md
+        run: |
+          awk -v version="$VERSION" '
+            /^## / { is_version = ($2 == version); next }
+            is_version { print }
+          ' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+      - run: gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file notes.md
