@@ -7,6 +7,7 @@
  * file that was distributed with this source code.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -18,6 +19,38 @@
 #include "modules/utils.private.h"
 
 #include "id3v2lib.h"
+
+#define COPY_BUFFER_LENGTH 4096
+
+/**
+ * Copies everything from the current position of src to the current position of dest.
+ */
+static bool copy_file_contents(FILE* src, FILE* dest)
+{
+    char buffer[COPY_BUFFER_LENGTH];
+    size_t bytes_read = 0;
+
+    while ((bytes_read = fread(buffer, sizeof(char), COPY_BUFFER_LENGTH, src)) > 0)
+    {
+        if (fwrite(buffer, sizeof(char), bytes_read, dest) != bytes_read) return false;
+    }
+
+    return ferror(src) == 0;
+}
+
+/**
+ * Replaces the contents of the file with the ones of the temp file.
+ */
+static void replace_file_contents(const char* file_name, FILE* temp_fp)
+{
+    FILE* dest_fp = fopen(file_name, "w+b");
+
+    if (dest_fp == NULL) return;
+
+    fseek(temp_fp, 0L, SEEK_SET);
+    copy_file_contents(temp_fp, dest_fp);
+    fclose(dest_fp);
+}
 
 ID3v2_TagHeader* ID3v2_read_tag_header(const char* file_name)
 {
@@ -88,6 +121,17 @@ void ID3v2_write_tag(const char* file_name, ID3v2_Tag* tag)
         existing_tag_header != NULL ? existing_tag_header->tag_size + ID3v2_TAG_HEADER_LENGTH : 0;
     free(existing_tag_header);
 
+    // Perform operations on a temp file in case things go wrong
+    FILE* dest_fp = fopen(file_name, "r+b");
+    FILE* temp_fp = tmpfile();
+
+    if (dest_fp == NULL || temp_fp == NULL)
+    {
+        if (dest_fp != NULL) fclose(dest_fp);
+        if (temp_fp != NULL) fclose(temp_fp);
+        return;
+    }
+
     const int extra_padding_length = clamp_int(
         ID3v2_TAG_DEFAULT_PADDING_LENGTH - tag->padding_size,
         0,
@@ -96,38 +140,22 @@ void ID3v2_write_tag(const char* file_name, ID3v2_Tag* tag)
     tag->padding_size += extra_padding_length;
     CharStream* tag_cs = Tag_to_char_stream(tag);
 
-    // Perform operations on a temp file in case things go wrong
-    FILE* temp_fp = tmpfile();
-
     // First write the tag to the temp file
-    fwrite(tag_cs->stream, sizeof(char), tag_cs->size, temp_fp);
+    const bool is_tag_written =
+        fwrite(tag_cs->stream, sizeof(char), tag_cs->size, temp_fp) == (size_t) tag_cs->size;
+    CharStream_free(tag_cs);
 
     // And then, read the original audio data and copy it to
     // the temp file so it's located after the tag
-    FILE* dest_fp = fopen(file_name, "r+b");
     fseek(dest_fp, original_size, SEEK_SET); // move to the end of the original tag
-
-    int c = 0;
-
-    while ((c = getc(dest_fp)) != EOF)
-    {
-        putc(c, temp_fp);
-    }
-
-    // Finally copy the temp file back into the destination file
+    const bool is_audio_copied = is_tag_written && copy_file_contents(dest_fp, temp_fp);
     fclose(dest_fp);
-    dest_fp = fopen(file_name, "w+b");
-    fseek(temp_fp, 0L, SEEK_SET);
 
-    while ((c = getc(temp_fp)) != EOF)
-    {
-        putc(c, dest_fp);
-    }
+    // Finally copy the temp file back into the destination file. If something
+    // failed before this point, the original file is left as it was
+    if (is_audio_copied) replace_file_contents(file_name, temp_fp);
 
     fclose(temp_fp);
-    fclose(dest_fp);
-
-    CharStream_free(tag_cs);
 }
 
 void ID3v2_delete_tag(const char* file_name)
@@ -139,27 +167,22 @@ void ID3v2_delete_tag(const char* file_name)
     FILE* file_fp = fopen(file_name, "rb");
     FILE* temp_fp = tmpfile();
 
+    if (file_fp == NULL || temp_fp == NULL)
+    {
+        if (file_fp != NULL) fclose(file_fp);
+        if (temp_fp != NULL) fclose(temp_fp);
+        ID3v2_TagHeader_free(tag_header);
+        return;
+    }
+
     fseek(file_fp, tag_header->tag_size + ID3v2_TAG_HEADER_LENGTH, SEEK_SET);
-
-    int c = 0;
-
-    while ((c = getc(file_fp)) != EOF)
-    {
-        putc(c, temp_fp);
-    }
-
-    // Finally copy the temp file back into the destination file
-    fclose(file_fp);
-    file_fp = fopen(file_name, "w+b");
-    fseek(temp_fp, 0L, SEEK_SET);
-
-    while ((c = getc(temp_fp)) != EOF)
-    {
-        putc(c, file_fp);
-    }
-
     ID3v2_TagHeader_free(tag_header);
 
-    fclose(temp_fp);
+    const bool is_audio_copied = copy_file_contents(file_fp, temp_fp);
     fclose(file_fp);
+
+    // Finally copy the temp file back into the destination file
+    if (is_audio_copied) replace_file_contents(file_name, temp_fp);
+
+    fclose(temp_fp);
 }

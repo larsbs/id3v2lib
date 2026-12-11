@@ -501,6 +501,24 @@ static void binary_frame_test(const char* file, const int major_version)
     printf("SET TEST BINARY FRAME: OK\n");
 }
 
+static void missing_file_test()
+{
+    ID3v2_Tag* tag = ID3v2_Tag_new_empty();
+    ID3v2_Tag_set_title(tag, "Title");
+
+    // Nothing to write to or delete from, but it can't crash or create the file
+    ID3v2_write_tag("extra/missing/file.mp3", tag);
+    ID3v2_write_tag("extra/missing_file.mp3", tag);
+    ID3v2_delete_tag("extra/missing_file.mp3");
+
+    FILE* fp = fopen("extra/missing_file.mp3", "rb");
+    assert(fp == NULL);
+
+    ID3v2_Tag_free(tag);
+
+    printf("SET TEST MISSING FILE: OK\n");
+}
+
 void set_test_main()
 {
     edit_test();
@@ -509,4 +527,5 @@ void set_test_main()
     binary_frame_test(NO_TAG_FILE, 3);
     binary_frame_test(NO_TAG_FILE, 4);
     binary_frame_test(ORIGINAL_FILE, 3);
+    missing_file_test();
 }
