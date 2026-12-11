@@ -19,9 +19,70 @@
 
 #define ORIGINAL_FILE "extra/file.mp3"
 #define EDITED_FILE "extra/file_edited.mp3"
+#define NO_TAG_FILE "extra/no_tag.mp3"
+
+static void assert_text_content(ID3v2_frame* frame, const char* text)
+{
+    assert(frame != NULL);
+
+    ID3v2_frame_text_content* content = parse_text_frame_content(frame);
+    assert(content->size == ID3v2_strlent(text));
+    assert(memcmp(content->data, text, content->size) == 0);
+
+    free(content->data);
+    free(content);
+}
+
+static void compat_new_tag_test()
+{
+    clone_file(NO_TAG_FILE, EDITED_FILE);
+
+    // Files without a tag
+    assert(load_tag(EDITED_FILE) == NULL);
+
+    // Without frames
+    ID3v2_tag* tag = new_tag();
+    set_tag(EDITED_FILE, tag);
+    free_tag(tag);
+
+    tag = load_tag(EDITED_FILE);
+    assert(tag != NULL);
+    assert(tag_get_title(tag) == NULL);
+    tag_set_title("Title", 0, tag);
+    assert_text_content(tag_get_title(tag), "Title");
+    free_tag(tag);
+
+    // With frames
+    tag = new_tag();
+    assert(tag->tag_header->major_version == 3);
+    tag_set_title("Old title", 0, tag);
+    tag_set_artist("Artist", 0, tag);
+    tag_set_title("Title", 0, tag);
+    assert_text_content(tag_get_title(tag), "Title");
+    assert_text_content(tag_get_artist(tag), "Artist");
+    set_tag(EDITED_FILE, tag);
+    free_tag(tag);
+
+    tag = load_tag(EDITED_FILE);
+    assert(tag != NULL);
+    assert_text_content(tag_get_title(tag), "Title");
+    assert_text_content(tag_get_artist(tag), "Artist");
+
+    // A frame that the loaded tag doesn't have
+    tag_set_album("Album", 0, tag);
+    assert_text_content(tag_get_album(tag), "Album");
+    free_tag(tag);
+
+    // Clean up
+    remove(EDITED_FILE);
+
+    printf("COMPAT TEST NEW TAG: OK\n");
+}
 
 void compat_test_main()
 {
+    compat_new_tag_test();
+
     // Clone the file to not having to modify the original
     clone_file(ORIGINAL_FILE, EDITED_FILE);
 

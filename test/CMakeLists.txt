@@ -6,6 +6,7 @@ set(TEST_SRC
   "${CMAKE_CURRENT_SOURCE_DIR}/delete_test.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/get_test.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/main_test.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/parse_test.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/set_test.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/test_utils.c"
 )
@@ -15,6 +16,7 @@ set(TEST_HEADERS
   "${CMAKE_CURRENT_SOURCE_DIR}/compat_test.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/delete_test.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/get_test.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/parse_test.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/set_test.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/test_utils.h"
 )

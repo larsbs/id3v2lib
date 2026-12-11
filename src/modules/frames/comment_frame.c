@@ -43,33 +43,46 @@ ID3v2_CommentFrame* CommentFrame_parse(CharStream* frame_cs, const int id3_major
 {
     ID3v2_FrameHeader* header = FrameHeader_parse(frame_cs, id3_major_version);
 
-    CharStream_seek(frame_cs, ID3v2_FRAME_ENCODING_LENGTH, SEEK_CUR); // skip encoding
+    const int content_size =
+        header->size - ID3v2_FRAME_ENCODING_LENGTH - ID3v2_COMMENT_FRAME_LANGUAGE_LENGTH;
+
+    if (content_size < 0)
+    {
+        // Malformed frame, skip it
+        CharStream_seek(frame_cs, header->size, SEEK_CUR);
+        FrameHeader_free(header);
+        return NULL;
+    }
+
+    const char encoding = CharStream_getc(frame_cs);
 
     char lang[ID3v2_COMMENT_FRAME_LANGUAGE_LENGTH];
     CharStream_read(frame_cs, lang, ID3v2_COMMENT_FRAME_LANGUAGE_LENGTH);
 
-    const int short_desc_size = ID3v2_strlent(CharStream_get_cur(frame_cs));
-    char* short_desc = malloc(short_desc_size * sizeof (char));
-    CharStream_read(frame_cs, short_desc, short_desc_size);
-
-    const int comment_size = ID3v2_strlent(CharStream_get_cur(frame_cs));
-    char* comment = malloc(comment_size * sizeof(char));
-    CharStream_read(frame_cs, comment, comment_size);
+    char* content = CharStream_read_terminated(frame_cs, content_size);
+    int short_desc_size, comment_size;
+    char* short_desc = copy_string_with_bom(content, encoding, &short_desc_size);
+    // If the description takes the whole frame, then the comment is empty
+    const int comment_offset = clamp_int(short_desc_size, 0, content_size);
+    char* comment = copy_string_with_bom(content + comment_offset, encoding, &comment_size);
 
     ID3v2_CommentFrame* frame = CommentFrame_new(header->flags, lang, short_desc, comment);
+    if (encoding == ID3v2_ENCODING_UTF8) frame->data->encoding = encoding;
 
     FrameHeader_free(header); // we only needed the header to parse the data
 
     free(comment);
     free(short_desc);
+    free(content);
+
     return frame;
 }
 
-CharStream* CommentFrame_to_char_stream(ID3v2_CommentFrame* frame)
+CharStream* CommentFrame_to_char_stream(ID3v2_CommentFrame* frame, const int id3_major_version)
 {
     if (frame == NULL) return NULL;
 
-    CharStream* frame_header_cs = FrameHeader_to_char_stream(frame->header);
+    CharStream* frame_header_cs = FrameHeader_to_char_stream(frame->header, id3_major_version);
     CharStream* frame_cs = CharStream_new(frame->header->size + ID3v2_FRAME_HEADER_LENGTH);
 
     // Header

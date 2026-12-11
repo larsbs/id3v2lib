@@ -18,7 +18,7 @@
 bool has_bom(const char* string)
 {
     if (string == NULL) return false;
-    return memcmp("\xFF\xFE", string, 2) == 0 || memcmp("\xFE\xFF", string, 2) == 0;
+    return strncmp("\xFF\xFE", string, 2) == 0 || strncmp("\xFE\xFF", string, 2) == 0;
 }
 
 uint16_t* char_to_utf16(const char* string, int size)

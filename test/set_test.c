@@ -10,6 +10,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "assertion_utils.h"
 #include "id3v2lib.h"
@@ -19,6 +20,19 @@
 
 #define ORIGINAL_FILE "extra/file.mp3"
 #define EDITED_FILE "extra/file_edited.mp3"
+#define NO_TAG_FILE "extra/no_tag.mp3"
+
+static int get_frames_size(ID3v2_Tag* tag)
+{
+    int size = 0;
+
+    for (ID3v2_FrameList* list = tag->frames; list != NULL; list = list->next)
+    {
+        size += list->frame->header->size + ID3v2_FRAME_HEADER_LENGTH;
+    }
+
+    return size;
+}
 
 void edit_test()
 {
@@ -248,10 +262,167 @@ void edit_test()
 
 void new_tag_test()
 {
+    clone_file(NO_TAG_FILE, EDITED_FILE);
+
+    ID3v2_Tag* tag = ID3v2_Tag_new_empty();
+
+    ID3v2_Tag_set_artist(tag, "Artist");
+    ID3v2_Tag_set_comment(tag, "eng", "Comment");
+    ID3v2_Tag_add_comment_frame(
+        tag,
+        &(ID3v2_CommentFrameInput){
+            .flags = "\0\0",
+            .language = "eng",
+            .short_description = "Description",
+            .comment = "Second comment",
+        }
+    );
+    ID3v2_Tag_set_album_cover(tag, ID3v2_MIME_TYPE_PNG, 4, "data");
+    ID3v2_Tag_add_apic_frame(
+        tag,
+        &(ID3v2_ApicFrameInput){
+            .flags = "\0\0",
+            .mime_type = ID3v2_MIME_TYPE_PNG,
+            .description = "Description",
+            .picture_type = ID3v2_PIC_TYPE_FRONT_COVER,
+            .data = "data",
+            .picture_size = 4,
+        }
+    );
+    ID3v2_Tag_set_title(tag, "Title");
+    assert(tag->header->tag_size == get_frames_size(tag));
+
+    ID3v2_Tag_set_artist(tag, "Longer Artist");
+    ID3v2_Tag_delete_comment_frame(tag, 0);
+    ID3v2_Tag_delete_apic_frame(tag, 0);
+    assert(tag->header->tag_size == get_frames_size(tag));
+
+    ID3v2_write_tag(EDITED_FILE, tag);
+
+    ID3v2_Tag* edited_tag = ID3v2_read_tag(EDITED_FILE);
+    assert(edited_tag != NULL);
+
+    assert_text_frame(
+        ID3v2_Tag_get_artist_frame(edited_tag),
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_ARTIST_FRAME_ID,
+            .flags = "\0\0",
+            .text = "Longer Artist",
+        }
+    );
+    assert_comment_frame(
+        ID3v2_Tag_get_comment_frame(edited_tag),
+        &(ID3v2_CommentFrameInput){
+            .flags = "\0\0",
+            .language = "eng",
+            .short_description = "Description",
+            .comment = "Second comment",
+        }
+    );
+    assert_apic_frame(
+        ID3v2_Tag_get_album_cover_frame(edited_tag),
+        &(ID3v2_ApicFrameInput){
+            .flags = "\0\0",
+            .mime_type = ID3v2_MIME_TYPE_PNG,
+            .description = "Description",
+            .picture_type = ID3v2_PIC_TYPE_FRONT_COVER,
+            .data = "data",
+            .picture_size = 4,
+        }
+    );
+    assert_text_frame(
+        ID3v2_Tag_get_title_frame(edited_tag),
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_TITLE_FRAME_ID,
+            .flags = "\0\0",
+            .text = "Title",
+        }
+    );
+
+    // Deleting the tag should leave the audio as it was
+    ID3v2_delete_tag(EDITED_FILE);
+    assert_same_file(NO_TAG_FILE, EDITED_FILE);
+
+    // Clean up
+    remove(EDITED_FILE);
+
+    ID3v2_Tag_free(tag);
+    ID3v2_Tag_free(edited_tag);
+
+    printf("SET TEST NEW TAG: OK\n");
+}
+
+void v24_tag_test()
+{
+    clone_file(NO_TAG_FILE, EDITED_FILE);
+
+    // Sizes over 127 are the ones that change when they're encoded as syncsafe integers
+    char text[301];
+    memset(text, 'a', 300);
+    text[300] = '\0';
+
+    ID3v2_Tag* tag = ID3v2_Tag_new_empty();
+    tag->header->major_version = 4;
+
+    ID3v2_Tag_set_artist(tag, text);
+    ID3v2_Tag_set_comment(tag, "eng", text);
+    ID3v2_Tag_set_album_cover(tag, ID3v2_MIME_TYPE_PNG, 300, text);
+    ID3v2_Tag_set_title(tag, "Title");
+    ID3v2_write_tag(EDITED_FILE, tag);
+
+    ID3v2_Tag* edited_tag = ID3v2_read_tag(EDITED_FILE);
+    assert(edited_tag != NULL);
+    assert(edited_tag->header->major_version == 4);
+
+    assert_text_frame(
+        ID3v2_Tag_get_artist_frame(edited_tag),
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_ARTIST_FRAME_ID,
+            .flags = "\0\0",
+            .text = text,
+        }
+    );
+    assert_comment_frame(
+        ID3v2_Tag_get_comment_frame(edited_tag),
+        &(ID3v2_CommentFrameInput){
+            .flags = "\0\0",
+            .language = "eng",
+            .short_description = EMPTY_UNICODE_STR,
+            .comment = text,
+        }
+    );
+    assert_apic_frame(
+        ID3v2_Tag_get_album_cover_frame(edited_tag),
+        &(ID3v2_ApicFrameInput){
+            .flags = "\0\0",
+            .mime_type = ID3v2_MIME_TYPE_PNG,
+            .description = EMPTY_UNICODE_STR,
+            .picture_type = ID3v2_PIC_TYPE_FRONT_COVER,
+            .data = text,
+            .picture_size = 300,
+        }
+    );
+    assert_text_frame(
+        ID3v2_Tag_get_title_frame(edited_tag),
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_TITLE_FRAME_ID,
+            .flags = "\0\0",
+            .text = "Title",
+        }
+    );
+
+    // Clean up
+    remove(EDITED_FILE);
+
+    ID3v2_Tag_free(tag);
+    ID3v2_Tag_free(edited_tag);
+
+    printf("SET TEST V2.4: OK\n");
 }
 
 void set_test_main()
 {
     edit_test();
     new_tag_test();
+    v24_tag_test();
 }

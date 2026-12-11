@@ -119,3 +119,21 @@ void assert_apic_frame(ID3v2_ApicFrame* frame, ID3v2_ApicFrameInput* comparison)
     assert(memcmp(frame->data->mime_type, comparison->mime_type, mime_type_size) == 0);
     assert(memcmp(frame->data->description, comparison->description, description_size) == 0);
 }
+
+void assert_same_file(const char* file_name, const char* comparison)
+{
+    FILE* file_fp = fopen(file_name, "rb");
+    FILE* comparison_fp = fopen(comparison, "rb");
+
+    int c = 0;
+
+    while ((c = getc(file_fp)) != EOF)
+    {
+        assert(c == getc(comparison_fp));
+    }
+
+    assert(getc(comparison_fp) == EOF);
+
+    fclose(file_fp);
+    fclose(comparison_fp);
+}

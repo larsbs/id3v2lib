@@ -68,6 +68,15 @@ char* CharStream_slice(CharStream* cs, const int n)
     return result;
 }
 
+char* CharStream_read_terminated(CharStream* cs, const int size)
+{
+    // UTF-16 strings are read in pairs of bytes, so they need three when size is odd
+    const int termination_size = 3;
+    char* result = (char*) calloc(size + termination_size, sizeof(char));
+    CharStream_read(cs, result, size);
+    return result;
+}
+
 void CharStream_seek(CharStream* cs, const int offset, const int whence)
 {
     switch (whence)

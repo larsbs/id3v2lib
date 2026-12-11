@@ -163,6 +163,15 @@ ID3v2_TextFrame* album_frame = ID3v2_Tag_get_album_frame(tag);
 printf("album: %s", album_frame->text); // this only works if encoding = ISO
 ```
 
+The `encoding` of the frame data tells how to read its text:
+
+| Constant                  | Text                                                    |
+| ------------------------- | ------------------------------------------------------- |
+| `ID3v2_ENCODING_ISO`      | ISO-8859-1                                              |
+| `ID3v2_ENCODING_UNICODE`  | UTF-16 with BOM                                         |
+| `ID3v2_ENCODING_UTF16_BE` | Big endian UTF-16 without BOM, only in v2.4 text frames |
+| `ID3v2_ENCODING_UTF8`     | UTF-8, only in v2.4                                     |
+
 #### Edit Tags
 
 ```C

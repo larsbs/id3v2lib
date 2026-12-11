@@ -192,7 +192,7 @@ Tags come from files we don't control, so never trust a size read from one:
 
 - Tag sizes are always syncsafe integers (7 bits per byte). Frame sizes are syncsafe in v2.4 and regular integers in v2.3. Anything that touches sizes needs to handle both versions, when reading **and** when writing
 - `header->tag_size` excludes the 10 bytes of the tag header, but includes the 10 bytes of **each frame header**. Keep it in sync when adding, replacing or deleting frames
-- Text is either ISO-8859-1 (one null byte at the end) or UTF-16 with a BOM (two null bytes). Use `ID3v2_strlen` and `ID3v2_strlent` instead of `strlen` for anything that may be either
+- Text is ISO-8859-1 or UTF-8 (one null byte at the end), or UTF-16 (two null bytes). UTF-8 and UTF-16 without a BOM only exist in v2.4, and the encoding of the file has to be kept when saving. Use `ID3v2_strlen` and `ID3v2_strlent` instead of `strlen` for anything that may be either
 - When in doubt, check the spec (https://id3.org) instead of guessing from the existing code
 
 ## Testing
@@ -201,7 +201,7 @@ Tags come from files we don't control, so never trust a size read from one:
 - Follow the existing structure: one `*_test.c` per area, its `*_test_main()` called from `main_test.c`, and the helpers in `assertion_utils.c`
 - Never modify the fixtures in `test/extra/`. Clone them with `clone_file` and remove the copy at the end
 - Cover both encodings (ISO and UTF-16), an empty tag and a file without a tag whenever they apply
-- Run the tests with AddressSanitizer after touching anything that allocates, copies or parses. The suite already reports one error in `string_has_bom`, so compare with a run without your change
+- Run the tests with AddressSanitizer after touching anything that allocates, copies or parses. It has to finish without errors
 
 ## Problem-Solving
 
