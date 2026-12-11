@@ -1,5 +1,5 @@
 CC = gcc
-CPPFLAGS = -I./include -I./src
+CPPFLAGS = -I./include -I./src -MMD -MP
 CFLAGS = -g -Wall -std=c99
 
 TARGET = lib/libid3v2
@@ -13,7 +13,7 @@ all: build_test
 
 test: build_test
 	@echo "\n\n======TEST======\n"
-	@cd ./test; ./main_test; cd ..
+	@cd ./test && ./main_test
 	@echo "\n\n======TEST======\n\n"
 
 build_static: $(TARGET).a
@@ -24,12 +24,15 @@ $(TARGET).a: $(OBJS)
 
 build_test: build_static test/main_test
 
-test/main_test: $(TEST_OBJS)
+test/main_test: $(TEST_OBJS) $(TARGET).a
 	$(CC) $(CFLAGS) $(TEST_OBJS) $(CPPFLAGS) -L./lib -lid3v2 -o test/main_test
 
 clean:
 	rm -rf lib
 	rm -rf $(shell find . -type f -name '*.o')
+	rm -rf $(shell find . -type f -name '*.d')
 	rm -rf test/main_test
+
+-include $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
 .PHONY: all clean test build_test build_static
