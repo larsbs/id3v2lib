@@ -104,7 +104,7 @@ $ gcc -o example example.c -I./include -L./lib -lid3v2
 If it was installed using CMake, where `/usr/local` is the default install prefix:
 
 ```bash
-$ gcc -o example example.c -I/usr/local/include/id3v2lib-2.0 -L/usr/local/lib -lid3v2lib
+$ gcc -o example example.c -I/usr/local/include/id3v2lib-2.2 -L/usr/local/lib -lid3v2lib
 ```
 
 ## API
