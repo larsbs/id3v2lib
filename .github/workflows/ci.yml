@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cmake:
+    name: CMake (${{ matrix.os }}, ${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, cc: gcc }
+          - { os: ubuntu-latest, cc: clang }
+          - { os: macos-latest, cc: clang }
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v4
+      # Never Release: NDEBUG removes every assert and the tests pass without checking anything
+      - run: cmake -S . -B build -DID3V2LIB_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build
+      - run: ./main_test
+        working-directory: build/test
+
+  sanitizers:
+    name: AddressSanitizer and UBSan
+    runs-on: ubuntu-latest
+    env:
+      CC: clang
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          cmake -S . -B build -DID3V2LIB_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+      - run: cmake --build build
+      - run: ./main_test
+        working-directory: build/test
+
+  make:
+    name: Make
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make build_test
+      # Not `make test`, which exits with 0 even when the tests crash
+      - run: ./main_test
+        working-directory: test
