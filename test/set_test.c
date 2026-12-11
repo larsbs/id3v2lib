@@ -501,6 +501,96 @@ static void binary_frame_test(const char* file, const int major_version)
     printf("SET TEST BINARY FRAME: OK\n");
 }
 
+static long get_file_size(const char* file_name)
+{
+    FILE* fp = fopen(file_name, "rb");
+    fseek(fp, 0L, SEEK_END);
+    const long size = ftell(fp);
+    fclose(fp);
+
+    return size;
+}
+
+static void padding_test()
+{
+    clone_file(NO_TAG_FILE, EDITED_FILE);
+    const long audio_size = get_file_size(EDITED_FILE);
+
+    // A new tag is written with the default padding
+    ID3v2_Tag* tag = ID3v2_Tag_new_empty();
+    ID3v2_Tag_set_title(tag, "Title");
+    const int frames_size = get_frames_size(tag);
+    ID3v2_write_tag(EDITED_FILE, tag);
+    ID3v2_Tag_free(tag);
+
+    const int tag_size = frames_size + ID3v2_TAG_DEFAULT_PADDING_LENGTH;
+    const long file_size = get_file_size(EDITED_FILE);
+    assert(file_size == audio_size + ID3v2_TAG_HEADER_LENGTH + tag_size);
+
+    tag = ID3v2_read_tag(EDITED_FILE);
+    assert(tag->header->tag_size == tag_size);
+    assert(tag->padding_size == ID3v2_TAG_DEFAULT_PADDING_LENGTH);
+
+    // Frames that fit in the padding use it, and the file keeps its size
+    ID3v2_Tag_set_title(tag, "Longer Title");
+    ID3v2_Tag_set_artist(tag, "Artist");
+    const int bigger_frames_size = get_frames_size(tag);
+    ID3v2_write_tag(EDITED_FILE, tag);
+    ID3v2_Tag_free(tag);
+
+    assert(get_file_size(EDITED_FILE) == file_size);
+
+    tag = ID3v2_read_tag(EDITED_FILE);
+    assert(tag->header->tag_size == tag_size);
+    assert(tag->padding_size == tag_size - bigger_frames_size);
+    assert_text_frame(
+        ID3v2_Tag_get_title_frame(tag),
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_TITLE_FRAME_ID,
+            .flags = "\0\0",
+            .text = "Longer Title",
+        }
+    );
+    assert(ID3v2_Tag_get_artist_frame(tag) != NULL);
+
+    // The ones that don't fit make the tag grow, with the default padding again
+    char text[ID3v2_TAG_DEFAULT_PADDING_LENGTH + 1];
+    memset(text, 'a', ID3v2_TAG_DEFAULT_PADDING_LENGTH);
+    text[ID3v2_TAG_DEFAULT_PADDING_LENGTH] = '\0';
+    ID3v2_Tag_set_album(tag, text);
+    const int biggest_frames_size = get_frames_size(tag);
+    ID3v2_write_tag(EDITED_FILE, tag);
+    ID3v2_Tag_free(tag);
+
+    tag = ID3v2_read_tag(EDITED_FILE);
+    assert(tag->header->tag_size == biggest_frames_size + ID3v2_TAG_DEFAULT_PADDING_LENGTH);
+    assert(tag->padding_size == ID3v2_TAG_DEFAULT_PADDING_LENGTH);
+    assert(strcmp(ID3v2_Tag_get_album_frame(tag)->data->text, text) == 0);
+    ID3v2_Tag_free(tag);
+
+    // The audio is still where it has to be
+    ID3v2_delete_tag(EDITED_FILE);
+    assert_same_file(NO_TAG_FILE, EDITED_FILE);
+
+    // A tag can ask for more padding than the default
+    const int padding_size = ID3v2_TAG_DEFAULT_PADDING_LENGTH * 2;
+    tag = ID3v2_Tag_new(NULL, padding_size);
+    assert(tag->padding_size == padding_size);
+    assert(tag->header->tag_size == padding_size);
+    ID3v2_Tag_set_title(tag, "Title");
+    ID3v2_write_tag(EDITED_FILE, tag);
+    ID3v2_Tag_free(tag);
+
+    tag = ID3v2_read_tag(EDITED_FILE);
+    assert(tag->header->tag_size == frames_size + padding_size);
+    assert(tag->padding_size == padding_size);
+    ID3v2_Tag_free(tag);
+
+    remove(EDITED_FILE);
+
+    printf("SET TEST PADDING: OK\n");
+}
+
 static void missing_file_test()
 {
     ID3v2_Tag* tag = ID3v2_Tag_new_empty();
@@ -528,4 +618,5 @@ void set_test_main()
     binary_frame_test(NO_TAG_FILE, 4);
     binary_frame_test(ORIGINAL_FILE, 3);
     missing_file_test();
+    padding_test();
 }

@@ -31,7 +31,10 @@ ID3v2_Tag* ID3v2_Tag_new(ID3v2_TagHeader* header, const int padding_size)
     ID3v2_Tag* tag = (ID3v2_Tag*) malloc(sizeof(ID3v2_Tag));
     tag->header = header == NULL ? TagHeader_new_empty() : header;
     tag->frames = FrameList_new();
-    tag->padding_size = 0;
+    tag->padding_size = padding_size;
+
+    // The size of a header that comes from the calling routine already counts the padding
+    if (header == NULL) tag->header->tag_size = padding_size;
 
     return tag;
 }
