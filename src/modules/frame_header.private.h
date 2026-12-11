@@ -19,7 +19,7 @@ typedef struct _CharStream CharStream;
 ID3v2_FrameHeader* FrameHeader_new(const char* id, const char* flags, const int size);
 ID3v2_FrameHeader* FrameHeader_parse(CharStream* header_cs, const int id3_major_version);
 
-CharStream* FrameHeader_to_char_stream(ID3v2_FrameHeader* header);
+CharStream* FrameHeader_to_char_stream(ID3v2_FrameHeader* header, const int id3_major_version);
 
 bool FrameHeader_isTextFrame(ID3v2_FrameHeader* header);
 bool FrameHeader_isCommentFrame(ID3v2_FrameHeader* header);

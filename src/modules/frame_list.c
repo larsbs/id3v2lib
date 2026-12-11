@@ -113,21 +113,44 @@ void ID3v2_FrameList_unlink(ID3v2_FrameList* list)
     }
 }
 
+/**
+ * Removes a node from its list. The first node is the list itself, so it's
+ * emptied instead of freed when there are no more nodes.
+ */
+static void FrameList_remove_node(ID3v2_FrameList* node, ID3v2_FrameList* previous)
+{
+    if (node->next != NULL)
+    {
+        ID3v2_FrameList* next = node->next;
+        *node = *next;
+        free(next);
+    }
+    else if (previous != NULL)
+    {
+        previous->next = NULL;
+        free(node);
+    }
+    else
+    {
+        node->frame = NULL;
+        node->start = NULL;
+    }
+}
+
 ID3v2_Frame* FrameList_remove_frame_by_id(ID3v2_FrameList* list, const char* frame_id)
 {
-    if (list == NULL) return NULL;
+    ID3v2_FrameList* previous = NULL;
 
-    while (list != NULL)
+    while (list != NULL && list->frame != NULL)
     {
         if (strncmp(list->frame->header->id, frame_id, 4) == 0)
         {
             ID3v2_Frame* removed = list->frame;
-            ID3v2_FrameList* new_head_old_ptr = list->next != NULL ? list->next : FrameList_new();
-            *list = *new_head_old_ptr;
-            free(new_head_old_ptr);
+            FrameList_remove_node(list, previous);
             return removed;
         }
 
+        previous = list;
         list = list->next;
     }
 
@@ -136,18 +159,17 @@ ID3v2_Frame* FrameList_remove_frame_by_id(ID3v2_FrameList* list, const char* fra
 
 ID3v2_Frame* FrameList_remove_frame(ID3v2_FrameList* list, ID3v2_Frame* to_remove)
 {
-    if (list == NULL) return NULL;
+    ID3v2_FrameList* previous = NULL;
 
-    while (list != NULL)
+    while (list != NULL && list->frame != NULL)
     {
         if (list->frame == to_remove)
         {
-            ID3v2_FrameList* new_head_old_ptr = list->next != NULL ? list->next : FrameList_new();
-            *list = *new_head_old_ptr;
-            free(new_head_old_ptr);
+            FrameList_remove_node(list, previous);
             return to_remove;
         }
 
+        previous = list;
         list = list->next;
     }
 

@@ -12,6 +12,8 @@
 
 #include "modules/tag_header.h"
 
+#define ID3v2_TAG_HEADER_EXTENDED_HEADER_FLAG (1 << 6)
+
 typedef struct _CharStream CharStream;
 
 ID3v2_TagHeader* TagHeader_new(

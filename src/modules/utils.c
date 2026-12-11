@@ -12,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "modules/frame.h"
+
 #include "utils.private.h"
 
 #define BOM_LENGTH 2
@@ -110,7 +112,7 @@ char* itob(int integer)
 
 int syncint_encode(int value)
 {
-    int out, mask = 0x7F;
+    unsigned int out, mask = 0x7F;
 
     while (mask ^ 0x7FFFFFFF)
     {
@@ -152,10 +154,42 @@ bool string_has_bom(const char* string)
         return false;
     }
 
-    if (memcmp("\xFF\xFE", string, 2) == 0 || memcmp("\xFE\xFF", string, 2) == 0)
+    // strncmp stops at the null character, an empty string only has one byte
+    if (strncmp("\xFF\xFE", string, 2) == 0 || strncmp("\xFE\xFF", string, 2) == 0)
     {
         return true;
     }
 
     return false;
+}
+
+char* copy_string_with_bom(const char* string, const char encoding, int* size)
+{
+    // Some programs leave the BOM out when the string is empty. Any other string without it is
+    // read as ISO, because this library can write both kinds in the same frame
+    const bool is_empty_unicode =
+        encoding == ID3v2_ENCODING_UNICODE && memcmp("\0\0", string, 2) == 0;
+
+    if (string_has_bom(string) || (encoding != ID3v2_ENCODING_UTF16_BE && !is_empty_unicode))
+    {
+        *size = ID3v2_strlent(string);
+        char* copy = (char*) malloc(*size * sizeof(char));
+        memcpy(copy, string, *size);
+        return copy;
+    }
+
+    const int character_size = 2;
+    *size = character_size;
+
+    while (memcmp(string + *size - character_size, "\0\0", character_size) != 0)
+    {
+        *size += character_size;
+    }
+
+    const char* bom = encoding == ID3v2_ENCODING_UTF16_BE ? "\xFE\xFF" : "\xFF\xFE";
+    char* copy = (char*) malloc((character_size + *size) * sizeof(char));
+    memcpy(copy, bom, character_size);
+    memcpy(copy + character_size, string, *size);
+
+    return copy;
 }

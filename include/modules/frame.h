@@ -13,7 +13,9 @@
 #define ID3v2_FRAME_ENCODING_LENGTH 1
 
 #define ID3v2_ENCODING_ISO 0
-#define ID3v2_ENCODING_UNICODE 1
+#define ID3v2_ENCODING_UNICODE 1 // UTF-16 with BOM
+#define ID3v2_ENCODING_UTF16_BE 2 // UTF-16 without BOM, only in v2.4
+#define ID3v2_ENCODING_UTF8 3 // Only in v2.4
 
 typedef struct _ID3v2_FrameHeader ID3v2_FrameHeader;
 

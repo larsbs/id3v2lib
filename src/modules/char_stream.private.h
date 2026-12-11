@@ -26,6 +26,12 @@ int CharStream_read(CharStream* cs, char* dest, const int size);
 int CharStream_getc(CharStream* cs);
 char* CharStream_slice(CharStream* cs, const int n);
 
+/**
+ * Reads size bytes into a new buffer with enough null characters at the end to
+ * terminate any string in it. Freeing it is responsibility of the calling routine.
+ */
+char* CharStream_read_terminated(CharStream* cs, const int size);
+
 void CharStream_seek(CharStream* cs, const int offset, const int whence);
 
 void CharStream_free(CharStream* cs);

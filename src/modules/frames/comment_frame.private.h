@@ -21,7 +21,7 @@ ID3v2_CommentFrame* CommentFrame_new(
     const char* comment
 );
 ID3v2_CommentFrame* CommentFrame_parse(CharStream* frame_cs, const int id3_major_version);
-CharStream* CommentFrame_to_char_stream(ID3v2_CommentFrame* frame);
+CharStream* CommentFrame_to_char_stream(ID3v2_CommentFrame* frame, const int id3_major_version);
 
 void CommentFrame_free(ID3v2_CommentFrame* frame);
 

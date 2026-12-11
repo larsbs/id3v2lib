@@ -23,7 +23,7 @@ ID3v2_ApicFrame* ApicFrame_new(
     const char* data
 );
 ID3v2_ApicFrame* ApicFrame_parse(CharStream* frame_cs, const int id3_major_version);
-CharStream* ApicFrame_to_char_stream(ID3v2_ApicFrame* frame);
+CharStream* ApicFrame_to_char_stream(ID3v2_ApicFrame* frame, const int id3_major_version);
 
 void ApicFrame_free(ID3v2_ApicFrame* frame);
 

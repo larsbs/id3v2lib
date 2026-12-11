@@ -21,4 +21,11 @@ unsigned int syncint_decode(int value);
 int clamp_int(const int value, const int min, const int max);
 bool string_has_bom(const char* string);
 
+/**
+ * Copies a string that was read from a frame, adding the BOM to the UTF-16 ones without
+ * it. The size it takes in the frame, including the string termination character, is
+ * stored in size. Freeing the copy is responsibility of the calling routine.
+ */
+char* copy_string_with_bom(const char* string, const char encoding, int* size);
+
 #endif

@@ -27,6 +27,13 @@ ID3v2_Frame* Frame_parse(CharStream* frame_cs, int id3_major_version)
 
     if (header == NULL) return NULL; // no valid frame found
 
+    if (header->size == 0)
+    {
+        // Frames can't be empty, skip it
+        FrameHeader_free(header);
+        return NULL;
+    }
+
     if (FrameHeader_isTextFrame(header))
     {
         // Rewind the stream back so the frame can correctly parse the header
@@ -56,28 +63,29 @@ ID3v2_Frame* Frame_parse(CharStream* frame_cs, int id3_major_version)
     return frame;
 }
 
-CharStream* Frame_to_char_stream(ID3v2_Frame* frame)
+CharStream* Frame_to_char_stream(ID3v2_Frame* frame, const int id3_major_version)
 {
     if (frame == NULL) return NULL;
 
     if (FrameHeader_isTextFrame(frame->header))
     {
-        return TextFrame_to_char_stream((ID3v2_TextFrame*) frame);
+        return TextFrame_to_char_stream((ID3v2_TextFrame*) frame, id3_major_version);
     }
     else if (FrameHeader_isCommentFrame(frame->header))
     {
-        return CommentFrame_to_char_stream((ID3v2_CommentFrame*) frame);
+        return CommentFrame_to_char_stream((ID3v2_CommentFrame*) frame, id3_major_version);
     }
     else if (FrameHeader_isApicFrame(frame->header))
     {
-        return ApicFrame_to_char_stream((ID3v2_ApicFrame*) frame);
+        return ApicFrame_to_char_stream((ID3v2_ApicFrame*) frame, id3_major_version);
     }
     else
     {
         // Unknown frame type, dump whatever we have in memory for that frame
         CharStream* frame_cs = CharStream_new(frame->header->size + ID3v2_FRAME_HEADER_LENGTH);
-        CharStream* header_cs = FrameHeader_to_char_stream(frame->header);
+        CharStream* header_cs = FrameHeader_to_char_stream(frame->header, id3_major_version);
         CharStream_write(frame_cs, header_cs->stream, ID3v2_FRAME_HEADER_LENGTH);
+        CharStream_free(header_cs);
         CharStream_write(frame_cs, frame->data, frame->header->size);
         return frame_cs;
     }
@@ -104,5 +112,6 @@ void ID3v2_Frame_free(ID3v2_Frame* frame)
         // Unknown frame id, naively try our best to free it
         free(frame->header);
         free(frame->data);
+        free(frame);
     }
 }

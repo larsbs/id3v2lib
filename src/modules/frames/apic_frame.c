@@ -48,39 +48,50 @@ ID3v2_ApicFrame* ApicFrame_parse(CharStream* frame_cs, const int id3_major_versi
 {
     ID3v2_FrameHeader* header = FrameHeader_parse(frame_cs, id3_major_version);
 
-    CharStream_seek(frame_cs, ID3v2_FRAME_ENCODING_LENGTH, SEEK_CUR); // skip encoding
+    const char encoding = CharStream_getc(frame_cs);
 
-    const int mime_type_size = ID3v2_strlent(CharStream_get_cur(frame_cs));
-    char* mime_type = malloc(mime_type_size * sizeof(char));
-    CharStream_read(frame_cs, mime_type, mime_type_size);
+    const int content_size = header->size - ID3v2_FRAME_ENCODING_LENGTH;
+    char* content = CharStream_read_terminated(frame_cs, content_size);
 
-    const char picture_type = CharStream_getc(frame_cs);
+    const char* mime_type = content;
+    const int picture_type_offset = ID3v2_strlent(mime_type);
+    const int description_offset =
+        clamp_int(picture_type_offset + ID3v2_APIC_FRAME_PICTURE_TYPE_LENGTH, 0, content_size);
+    int description_size;
+    char* description =
+        copy_string_with_bom(content + description_offset, encoding, &description_size);
+    const int pic_data_offset = description_offset + description_size;
 
-    const int description_size = ID3v2_strlent(CharStream_get_cur(frame_cs));
-    char* description = malloc(description_size * sizeof(char));
-    CharStream_read(frame_cs, description, description_size);
+    if (pic_data_offset > content_size)
+    {
+        // The mime type or the description take the whole frame. It's malformed, skip it
+        free(description);
+        free(content);
+        FrameHeader_free(header);
+        return NULL;
+    }
 
-    const int pic_size = header->size - ID3v2_FRAME_ENCODING_LENGTH - mime_type_size -
-                         ID3v2_APIC_FRAME_PICTURE_TYPE_LENGTH - description_size;
-    char* pic_data = malloc(pic_size * sizeof(char));
-    CharStream_read(frame_cs, pic_data, pic_size);
+    const char picture_type = content[picture_type_offset];
+    const char* pic_data = content + pic_data_offset;
+    const int pic_size = content_size - pic_data_offset;
 
     ID3v2_ApicFrame* frame =
         ApicFrame_new(header->flags, description, picture_type, mime_type, pic_size, pic_data);
+    if (encoding == ID3v2_ENCODING_UTF8) frame->data->encoding = encoding;
 
     FrameHeader_free(header); // we only needed the header to parse the data
 
-    free(mime_type);
     free(description);
-    free(pic_data);
+    free(content);
+
     return frame;
 }
 
-CharStream* ApicFrame_to_char_stream(ID3v2_ApicFrame* frame)
+CharStream* ApicFrame_to_char_stream(ID3v2_ApicFrame* frame, const int id3_major_version)
 {
     if (frame == NULL) return NULL;
 
-    CharStream* frame_header_cs = FrameHeader_to_char_stream(frame->header);
+    CharStream* frame_header_cs = FrameHeader_to_char_stream(frame->header, id3_major_version);
     CharStream* frame_cs = CharStream_new(frame->header->size + ID3v2_FRAME_HEADER_LENGTH);
 
     // Header

@@ -16,7 +16,7 @@ typedef struct _CharStream CharStream;
 
 ID3v2_TextFrame* TextFrame_new(const char* id, const char* flags, const char* text);
 ID3v2_TextFrame* TextFrame_parse(CharStream* frame_cs, const int id3_major_version);
-CharStream* TextFrame_to_char_stream(ID3v2_TextFrame* frame);
+CharStream* TextFrame_to_char_stream(ID3v2_TextFrame* frame, const int id3_major_version);
 
 void TextFrame_free(ID3v2_TextFrame* frame);
 

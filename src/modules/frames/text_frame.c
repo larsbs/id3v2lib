@@ -7,6 +7,7 @@
  * file that was distributed with this source code.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,34 +31,62 @@ ID3v2_TextFrame* TextFrame_new(const char* id, const char* flags, const char* te
     return frame;
 }
 
+/**
+ * Computes the size of all the strings in a text, including the string termination character
+ * of the last one. Any other null character at the end is ignored.
+ */
+static int get_strings_size(const char* text, const int text_size, const char encoding)
+{
+    const bool is_utf16 = encoding == ID3v2_ENCODING_UNICODE || encoding == ID3v2_ENCODING_UTF16_BE;
+    const int character_size = is_utf16 ? 2 : 1;
+    int size = text_size + (text_size % character_size);
+
+    while (size > 0 && memcmp(text + size - character_size, "\0\0", character_size) == 0)
+    {
+        size -= character_size;
+    }
+
+    return size + character_size;
+}
+
 ID3v2_TextFrame* TextFrame_parse(CharStream* frame_cs, const int id3_major_version)
 {
     ID3v2_FrameHeader* header = FrameHeader_parse(frame_cs, id3_major_version);
 
-    CharStream_seek(frame_cs, ID3v2_FRAME_ENCODING_LENGTH, SEEK_CUR); // skip encoding
-
+    const char encoding = CharStream_getc(frame_cs);
     const int text_size = header->size - ID3v2_FRAME_ENCODING_LENGTH;
-    const size_t string_termination_bytes = 2;
-    char* text = malloc((string_termination_bytes + text_size) * sizeof(char));
-    CharStream_read(frame_cs, text, text_size);
-
-    // Adding string termination bytes in case the stored string doesn't have those
-    for (int i = 0; i < string_termination_bytes; ++i)
-        text[text_size + i] = 0x00;
+    char* text = CharStream_read_terminated(frame_cs, text_size);
 
     ID3v2_TextFrame* frame = TextFrame_new(header->id, header->flags, text);
+    const int strings_size = get_strings_size(text, text_size, encoding);
+
+    if (strings_size > frame->data->size)
+    {
+        // There are more strings after the first one, keep them all
+        free(frame->data->text);
+        frame->data->text = (char*) malloc(strings_size * sizeof(char));
+        memcpy(frame->data->text, text, strings_size);
+        frame->data->size = strings_size;
+        frame->data->encoding = encoding;
+        frame->header->size = ID3v2_FRAME_ENCODING_LENGTH + strings_size;
+    }
+    else if (encoding == ID3v2_ENCODING_UTF8)
+    {
+        frame->data->encoding = encoding;
+    }
 
     FrameHeader_free(header); // we only needed the header to parse the data
 
     free(text);
+
     return frame;
 }
 
-CharStream* TextFrame_to_char_stream(ID3v2_TextFrame* frame)
+CharStream* TextFrame_to_char_stream(ID3v2_TextFrame* frame, const int id3_major_version)
 {
     if (frame == NULL) return NULL;
 
-    CharStream* frame_header_cs = FrameHeader_to_char_stream(frame->header);
+    CharStream* frame_header_cs = FrameHeader_to_char_stream(frame->header, id3_major_version);
     CharStream* frame_cs = CharStream_new(frame->header->size + ID3v2_FRAME_HEADER_LENGTH);
 
     // Header
