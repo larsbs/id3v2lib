@@ -69,6 +69,9 @@ typedef struct _ID3v2_TextFrameInput
     const char* text;
 } ID3v2_TextFrameInput;
 
+/**
+ * Text frames are the ones whose id starts with T. Nothing is set with any other id.
+ */
 void ID3v2_Tag_set_text_frame(ID3v2_Tag* tag, ID3v2_TextFrameInput* input);
 
 void ID3v2_Tag_set_artist(ID3v2_Tag* tag, const char* artist);

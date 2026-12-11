@@ -216,6 +216,9 @@ ID3v2_FrameList* ID3v2_Tag_get_apic_frames(ID3v2_Tag* tag)
  */
 void ID3v2_Tag_set_text_frame(ID3v2_Tag* tag, ID3v2_TextFrameInput* input)
 {
+    // With any other id it would be written and freed as a different type of frame
+    if (input->id[0] != 'T') return;
+
     ID3v2_TextFrame* new_frame = TextFrame_new(input->id, input->flags, input->text);
     ID3v2_TextFrame* existing_frame =
         (ID3v2_TextFrame*) FrameList_get_frame_by_id(tag->frames, input->id);
