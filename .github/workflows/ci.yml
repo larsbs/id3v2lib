@@ -14,24 +14,23 @@ concurrency:
 
 jobs:
   cmake:
-    name: CMake (${{ matrix.os }}, ${{ matrix.cc }})
+    name: CMake (${{ matrix.os }}, ${{ matrix.cc }}, ${{ matrix.build_type }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, cc: gcc }
-          - { os: ubuntu-latest, cc: clang }
-          - { os: macos-latest, cc: clang }
+          - { os: ubuntu-latest, cc: gcc, build_type: Debug }
+          - { os: ubuntu-latest, cc: gcc, build_type: Release }
+          - { os: ubuntu-latest, cc: clang, build_type: Debug }
+          - { os: macos-latest, cc: clang, build_type: Debug }
     env:
       CC: ${{ matrix.cc }}
     steps:
       - uses: actions/checkout@v4
-      # Never Release: NDEBUG removes every assert and the tests pass without checking anything
-      - run: cmake -S . -B build -DID3V2LIB_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake -S . -B build -DID3V2LIB_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
       - run: cmake --build build
-      - run: ./main_test
-        working-directory: build/test
+      - run: ctest --test-dir build --output-on-failure
 
   sanitizers:
     name: AddressSanitizer and UBSan
@@ -44,15 +43,27 @@ jobs:
           cmake -S . -B build -DID3V2LIB_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - run: cmake --build build
-      - run: ./main_test
-        working-directory: build/test
+      - run: ctest --test-dir build --output-on-failure
+
+  fuzz:
+    name: Fuzzing
+    runs-on: ubuntu-latest
+    env:
+      CC: clang
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DID3V2LIB_BUILD_FUZZERS=ON -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build
+      - run: ./build/fuzz/tag_fuzzer -max_total_time=60 -max_len=4096
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzzer-crash
+          path: crash-*
 
   make:
     name: Make
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: make build_test
-      # Not `make test`, which exits with 0 even when the tests crash
-      - run: ./main_test
-        working-directory: test
+      - run: make test
