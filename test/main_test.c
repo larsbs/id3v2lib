@@ -15,6 +15,10 @@
 #include "parse_test.h"
 #include "set_test.h"
 
+#ifdef NDEBUG
+    #error "The tests rely on assert, so they can't be built with NDEBUG"
+#endif
+
 int main()
 {
     get_test_main();
