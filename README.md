@@ -77,6 +77,8 @@ It's possible that *su* privileges will be needed for the installation step.
 
 > By default a **static version** of the library will be generated. However, If a shared library is required, the output library type can be easily toggled with `-DBUILD_SHARED_LIBS=ON` or `-DBUILD_SHARED_LIBS=OFF`
 
+> The tests are not built by default. To build them, pass `-DID3V2LIB_BUILD_TESTS=ON`. The test program has to be run from the `test` folder inside the build directory: `cd test && ./main_test`
+
 ## Usage
 
 Include the main header of the library:
