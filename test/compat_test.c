@@ -79,9 +79,25 @@ static void compat_new_tag_test()
     printf("COMPAT TEST NEW TAG: OK\n");
 }
 
+static void compat_frame_flags_test()
+{
+    const char buffer[] = "ID3\x03\x00\x00\x00\x00\x00\x11" "TIT2\x00\x00\x00\x07\x40\x20\x00Title";
+    ID3v2_tag* tag = load_tag_with_buffer(buffer, sizeof(buffer));
+    assert(tag != NULL);
+
+    ID3v2_frame* title_frame = tag_get_title(tag);
+    assert(title_frame != NULL);
+    assert(memcmp(title_frame->flags, "\x40\x20", ID3v2_FRAME_HEADER_FLAGS_LENGTH) == 0);
+
+    free_tag(tag);
+
+    printf("COMPAT TEST FRAME FLAGS: OK\n");
+}
+
 void compat_test_main()
 {
     compat_new_tag_test();
+    compat_frame_flags_test();
 
     // Clone the file to not having to modify the original
     clone_file(ORIGINAL_FILE, EDITED_FILE);

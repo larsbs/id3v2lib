@@ -99,12 +99,10 @@ char* itob(int integer)
     int size = 4;
     char* result = (char*) malloc(sizeof(char) * size);
 
-    // We need to reverse the bytes because Intel uses little endian.
-    char* aux = (char*) &integer;
-
-    for (int i = size - 1; i >= 0; i--)
+    // Shifting gives the same bytes on little and big endian hosts
+    for (int i = 0; i < size; i++)
     {
-        result[size - 1 - i] = aux[i];
+        result[i] = (char) ((unsigned int) integer >> (8 * (size - 1 - i)));
     }
 
     return result;
