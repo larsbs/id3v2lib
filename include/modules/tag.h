@@ -114,6 +114,20 @@ void ID3v2_Tag_set_album_cover(
     const char* data
 );
 
+typedef struct _ID3v2_BinaryFrameInput
+{
+    const char* id;
+    const char* flags;
+    const int size;
+    const char* data;
+} ID3v2_BinaryFrameInput;
+
+/**
+ * Adds a frame of any type from its raw data, which is everything that goes after the frame
+ * header. Empty frames and malformed text, comment or apic frames aren't added.
+ */
+void ID3v2_Tag_add_binary_frame(ID3v2_Tag* tag, ID3v2_BinaryFrameInput* input);
+
 /**
  * Delete functions
  */

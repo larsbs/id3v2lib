@@ -420,9 +420,93 @@ void v24_tag_test()
     printf("SET TEST V2.4: OK\n");
 }
 
+static void assert_binary_frame(ID3v2_Frame* frame, const char* data, const int size)
+{
+    assert(frame != NULL);
+    assert(frame->header->size == size);
+    assert(memcmp(frame->data, data, size) == 0);
+}
+
+static void add_binary_frame(ID3v2_Tag* tag, const char* id, const char* data, const int size)
+{
+    ID3v2_Tag_add_binary_frame(
+        tag,
+        &(ID3v2_BinaryFrameInput){
+            .id = id,
+            .flags = "\0\0",
+            .size = size,
+            .data = data,
+        }
+    );
+}
+
+static void binary_frame_test(const char* file, const int major_version)
+{
+    clone_file(file, EDITED_FILE);
+
+    ID3v2_Tag* tag = ID3v2_read_tag(EDITED_FILE);
+
+    if (tag == NULL)
+    {
+        tag = ID3v2_Tag_new_empty();
+        tag->header->major_version = major_version;
+    }
+
+    const char events[] = "\x02\x03\x00\x00\x03\xE8";
+    const int events_size = 6;
+    char private_data[300];
+    memset(private_data, 0xFF, 300);
+
+    add_binary_frame(tag, "ETCO", events, events_size);
+    add_binary_frame(tag, "PRIV", "owner\0first", 11);
+    add_binary_frame(tag, "PRIV", private_data, 300);
+
+    // Frames with their own type
+    add_binary_frame(tag, "TCOP", "\0Copyright", 10);
+
+    // Empty and malformed frames
+    const int tag_size = tag->header->tag_size;
+    add_binary_frame(tag, "GEOB", "", 0);
+    add_binary_frame(tag, "GEOB", "", -1);
+    add_binary_frame(tag, "COMM", "\0en", 3);
+    assert(tag->header->tag_size == tag_size);
+
+    ID3v2_write_tag(EDITED_FILE, tag);
+
+    ID3v2_Tag* edited_tag = ID3v2_read_tag(EDITED_FILE);
+    assert(edited_tag != NULL);
+    assert_binary_frame(ID3v2_Tag_get_frame(edited_tag, "ETCO"), events, events_size);
+
+    ID3v2_FrameList* private_frames = ID3v2_Tag_get_frames(edited_tag, "PRIV");
+    assert_binary_frame(private_frames->frame, "owner\0first", 11);
+    assert_binary_frame(private_frames->next->frame, private_data, 300);
+    ID3v2_FrameList_unlink(private_frames);
+
+    assert_text_frame(
+        (ID3v2_TextFrame*) ID3v2_Tag_get_frame(edited_tag, "TCOP"),
+        &(ID3v2_TextFrameInput){
+            .id = "TCOP",
+            .flags = "\0\0",
+            .text = "Copyright",
+        }
+    );
+    assert(ID3v2_Tag_get_frame(edited_tag, "GEOB") == NULL);
+
+    // Clean up
+    remove(EDITED_FILE);
+
+    ID3v2_Tag_free(tag);
+    ID3v2_Tag_free(edited_tag);
+
+    printf("SET TEST BINARY FRAME: OK\n");
+}
+
 void set_test_main()
 {
     edit_test();
     new_tag_test();
     v24_tag_test();
+    binary_frame_test(NO_TAG_FILE, 3);
+    binary_frame_test(NO_TAG_FILE, 4);
+    binary_frame_test(ORIGINAL_FILE, 3);
 }

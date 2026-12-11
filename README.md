@@ -28,6 +28,7 @@ It is licensed under a BSD License. See [LICENSE](LICENSE) for details.
 - [Extending Functionality](#extending-functionality)
     + [Read New Frames](#read-new-frames)
     + [Edit New Frames](#edit-new-frames)
+    + [Add Binary Frames](#add-binary-frames)
 - [Compatibility Layer](#compatibility-layer)
 - [Projects](#projects)
 - [Copyright](#copyright)
@@ -92,10 +93,16 @@ int main(int argc, char* argv[])
 }
 ```
 
-And then, link against the library during compilation:
+And then, link against the library during compilation. If it was built using Make, from the project's folder:
 
 ```bash
-$ gcc -o example example.c -lid3v2lib
+$ gcc -o example example.c -I./include -L./lib -lid3v2
+```
+
+If it was installed using CMake, where `/usr/local` is the default install prefix:
+
+```bash
+$ gcc -o example example.c -I/usr/local/include/id3v2lib-2.0 -L/usr/local/lib -lid3v2lib
 ```
 
 ## API
@@ -145,22 +152,22 @@ For more examples, go to the [test](test) folder.
 #### Load Tags
 
 ```C
-ID3v2_tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
+ID3v2_Tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
 
 // Alternatively, the buffer version can be used
 // ID3v2_Tag* tag = ID3v2_read_tag_from_buffer(buffer, size);
 
 if(tag == NULL)
 {
-  tag = ID3v2_Tag_new();
+  tag = ID3v2_Tag_new_empty();
 }
 
 // Read data from the tag
 ID3v2_TextFrame* artist_frame = ID3v2_Tag_get_artist_frame(tag);
-printf("artist: %s", artist_frame->text); // this only works if encoding = ISO
+printf("artist: %s", artist_frame->data->text); // this only works if encoding = ISO
 
 ID3v2_TextFrame* album_frame = ID3v2_Tag_get_album_frame(tag);
-printf("album: %s", album_frame->text); // this only works if encoding = ISO
+printf("album: %s", album_frame->data->text); // this only works if encoding = ISO
 ```
 
 The `encoding` of the frame data tells how to read its text:
@@ -175,14 +182,14 @@ The `encoding` of the frame data tells how to read its text:
 #### Edit Tags
 
 ```C
-ID3v2_tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
+ID3v2_Tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
 
 // Alternatively, the buffer version can be used
 // ID3v2_Tag* tag = ID3v2_read_tag_from_buffer(buffer, size);
 
 if(tag == NULL)
 {
-  tag = ID3v2_Tag_new();
+  tag = ID3v2_Tag_new_empty();
 }
 
 // Set the new info
@@ -196,14 +203,14 @@ ID3v2_write_tag("file.mp3", tag);
 #### Delete Tags
 
 ```C
-ID3v2_tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
+ID3v2_Tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
 
 // Alternatively, the buffer version can be used
 // ID3v2_Tag* tag = ID3v2_read_tag_from_buffer(buffer, size);
 
 if(tag == NULL)
 {
-  tag = ID3v2_Tag_new();
+  tag = ID3v2_Tag_new_empty();
 }
 
 // We can delete single frames
@@ -214,7 +221,7 @@ ID3v2_Tag_delete_artist(tag);
 ID3v2_write_tag("file.mp3", tag);
 
 // Or we can delete the full tag
-ID3v2_delete_tag("file.mp3")
+ID3v2_delete_tag("file.mp3");
 ```
 
 ## Extending Functionality
@@ -226,20 +233,20 @@ In case you need to read more esoteric frames than the ones provided by default,
 Suppose we want to read the frame that stores the copyright message (TCOP). We have to do the following:
 
 ```C
-ID3v2_tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
+ID3v2_Tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
 
 // Alternatively, the buffer version can be used
 // ID3v2_Tag* tag = ID3v2_read_tag_from_buffer(buffer, size);
 
 if(tag == NULL)
 {
-  tag = ID3v2_Tag_new();
+  tag = ID3v2_Tag_new_empty();
 }
 
 // That's it, the only extra bit necessary here is taking into account that TCOP is a
 // text frame and we have to do the casting manually.
 ID3v2_TextFrame* copyright_frame = (ID3v2_TextFrame*) ID3v2_Tag_get_frame(tag, "TCOP");
-printf("copyright: %s", copyright_frame->text); // this only works if encoding = ISO
+printf("copyright: %s", copyright_frame->data->text); // this only works if encoding = ISO
 ```
 
 #### Edit New Frames
@@ -247,14 +254,14 @@ printf("copyright: %s", copyright_frame->text); // this only works if encoding =
 Suppose that now, we want to edit the copyright frame. We have to do the following:
 
 ```C
-ID3v2_tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
+ID3v2_Tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
 
 // Alternatively, the buffer version can be used
 // ID3v2_Tag* tag = ID3v2_read_tag_from_buffer(buffer, size);
 
 if(tag == NULL)
 {
-  tag = ID3v2_Tag_new();
+  tag = ID3v2_Tag_new_empty();
 }
 
 // Since TCOP is a text frame, we have to use the generic function that deals
@@ -267,6 +274,38 @@ ID3v2_Tag_set_text_frame(tag, &(ID3v2_TextFrameInput) {
 });
 ```
 
+#### Add Binary Frames
+
+Any other frame can be added from its raw data, which is everything that goes after the frame header. For example, an event timing codes frame (ETCO):
+
+```C
+ID3v2_Tag* tag = ID3v2_read_tag("file.mp3"); // Load the full tag from the file
+
+if(tag == NULL)
+{
+  tag = ID3v2_Tag_new_empty();
+}
+
+// Timestamps in milliseconds (0x02) and the start of the main part (0x03) at 1000 ms
+const char events[] = { 0x02, 0x03, 0x00, 0x00, 0x03, (char) 0xE8 };
+
+// This always adds a new frame, so we have to delete the existing one to replace it
+ID3v2_Tag_delete_frame(tag, "ETCO");
+ID3v2_Tag_add_binary_frame(tag, &(ID3v2_BinaryFrameInput) {
+  .id = "ETCO",
+  .flags = "\0\0",
+  .size = sizeof(events),
+  .data = events
+});
+
+// The data of these frames is returned as it is in the file
+ID3v2_Frame* events_frame = ID3v2_Tag_get_frame(tag, "ETCO");
+printf("size: %d", events_frame->header->size);
+
+// Write the updated tag to the file
+ID3v2_write_tag("file.mp3", tag);
+```
+
 ## Compatibility Layer
 
 In case you're not able to migrate your code to the new version of the library, a compatibility layer is provided that will make use of the new internals while presenting the old API. However, it's recommended that whenver possible, a full migration to the new API is done as the maintenance of this compatibility layer is not guarantee for future versions.
@@ -274,9 +313,10 @@ In case you're not able to migrate your code to the new version of the library, 
 To use the compatibility layer simply include `id3v2lib.compat.h` instead of the regular one. This will allow you to keep using the old functions but using the revamped code internally.
 
 ```C
+#include <stdio.h>
 #include <id3v2lib.compat.h>
 
-void main()
+int main()
 {
     ID3v2_tag* tag = load_tag("file.mp3");
     if (tag == NULL) tag = new_tag();
