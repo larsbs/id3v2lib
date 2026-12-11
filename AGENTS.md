@@ -16,6 +16,8 @@ Coding preferences and guidelines for AI agents.
 | `src/modules/frames/`        | One module per frame type (text, comment, apic)                 |
 | `src/modules/*.private.h`    | Internal declarations, never included from `include/`           |
 | `test/`                      | `assert`-based tests, with fixtures in `test/extra/`            |
+| `fuzz/`                      | libFuzzer target for the tag parser                             |
+| `.github/workflows/ci.yml`   | CI: tests, sanitizers and fuzzing on every PR                   |
 
 `dev` is the default branch and the target for PRs.
 
@@ -26,13 +28,13 @@ Coding preferences and guidelines for AI agents.
 ```bash
 cmake -S . -B build -DID3V2LIB_BUILD_TESTS=ON
 cmake --build build
-(cd build/test && ./main_test)
+ctest --test-dir build --output-on-failure
 ```
 
 **Make**:
 
 ```bash
-make clean && make test
+make test
 ```
 
 **Memory errors** (AddressSanitizer):
@@ -41,6 +43,14 @@ make clean && make test
 cmake -S . -B build/asan -DID3V2LIB_BUILD_TESTS=ON -DCMAKE_C_FLAGS="-fsanitize=address -fsanitize-recover=address"
 cmake --build build/asan
 (cd build/asan/test && ASAN_OPTIONS=halt_on_error=0 ./main_test)
+```
+
+**Fuzzing** (needs clang with libFuzzer, which the one from Xcode doesn't have):
+
+```bash
+cmake -S . -B build/fuzz -DID3V2LIB_BUILD_FUZZERS=ON -DCMAKE_C_COMPILER=clang
+cmake --build build/fuzz
+./build/fuzz/fuzz/tag_fuzzer -max_total_time=60 -max_len=4096
 ```
 
 **Leaks**, from the folder that contains `main_test`:
@@ -52,10 +62,8 @@ valgrind --leak-check=full ./main_test   # Linux
 
 ### Build traps
 
-- **Always `make clean` before `make test`.** The Makefile doesn't track headers, and it doesn't relink `main_test` when only the library changes, so without it you end up testing the old code.
-- **`make test` exits with 0 even when the tests crash.** Read the output: every test has to print its `OK` line.
-- **Never run the tests from a `Release` build.** It defines `NDEBUG`, which removes every `assert`, so everything passes.
-- **Run `main_test` from its own folder.** The fixtures are opened through relative paths (`extra/file.mp3`).
+- **Never build the tests with `NDEBUG`.** It removes every `assert`, so everything passes. CMake undefines it for `main_test`, and `main_test.c` refuses to compile with it.
+- **Run `main_test` from its own folder** when not using `ctest` or `make test`. The fixtures are opened through relative paths (`extra/file.mp3`).
 
 ## Core Principles
 

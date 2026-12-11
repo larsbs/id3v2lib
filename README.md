@@ -78,7 +78,9 @@ It's possible that *su* privileges will be needed for the installation step.
 
 > By default a **static version** of the library will be generated. However, If a shared library is required, the output library type can be easily toggled with `-DBUILD_SHARED_LIBS=ON` or `-DBUILD_SHARED_LIBS=OFF`
 
-> The tests are not built by default. To build them, pass `-DID3V2LIB_BUILD_TESTS=ON`. The test program has to be run from the `test` folder inside the build directory: `cd test && ./main_test`
+> The tests are not built by default. To build them, pass `-DID3V2LIB_BUILD_TESTS=ON` and run them with `ctest --output-on-failure` from the build directory.
+
+> A [libFuzzer](https://llvm.org/docs/LibFuzzer.html) target for the tag parser can be built with `-DID3V2LIB_BUILD_FUZZERS=ON`. It requires clang, and it's run with `./fuzz/tag_fuzzer` from the build directory.
 
 ## Usage
 

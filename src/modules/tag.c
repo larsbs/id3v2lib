@@ -51,6 +51,10 @@ ID3v2_Tag* Tag_parse(CharStream* tag_cs)
 
     ID3v2_Tag* tag = ID3v2_Tag_new(header, 0);
 
+    // The tag can't be bigger than the buffer it comes from
+    const int max_tag_size = tag_cs->size - ID3v2_TAG_HEADER_LENGTH;
+    if (header->tag_size > max_tag_size) header->tag_size = max_tag_size;
+
     if (header->extended_header_size > 0)
     {
         // An extended header exists, skip it. Its size was already read, and v2.4 counts it
