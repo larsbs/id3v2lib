@@ -352,6 +352,45 @@ void new_tag_test()
     printf("SET TEST NEW TAG: OK\n");
 }
 
+static void text_frame_id_test()
+{
+    ID3v2_Tag* tag = ID3v2_Tag_new_empty();
+
+    // These ids belong to other types of frames
+    ID3v2_Tag_set_text_frame(
+        tag,
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_COMMENT_FRAME_ID,
+            .flags = "\0\0",
+            .text = "Text",
+        }
+    );
+    ID3v2_Tag_set_text_frame(
+        tag,
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_ALBUM_COVER_FRAME_ID,
+            .flags = "\0\0",
+            .text = "Text",
+        }
+    );
+    assert(tag->frames->frame == NULL);
+    assert(tag->header->tag_size == 0);
+
+    ID3v2_Tag_set_text_frame(
+        tag,
+        &(ID3v2_TextFrameInput){
+            .id = "TCOP",
+            .flags = "\0\0",
+            .text = "Text",
+        }
+    );
+    assert(ID3v2_Tag_get_frame(tag, "TCOP") != NULL);
+
+    ID3v2_Tag_free(tag);
+
+    printf("SET TEST TEXT FRAME ID: OK\n");
+}
+
 void v24_tag_test()
 {
     clone_file(NO_TAG_FILE, EDITED_FILE);
@@ -614,6 +653,7 @@ void set_test_main()
 {
     edit_test();
     new_tag_test();
+    text_frame_id_test();
     v24_tag_test();
     binary_frame_test(NO_TAG_FILE, 3);
     binary_frame_test(NO_TAG_FILE, 4);
