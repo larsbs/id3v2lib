@@ -60,6 +60,8 @@ ID3v2_Tag* Tag_parse(CharStream* tag_cs)
     }
 
     ID3v2_Frame* current_frame;
+    // Adding to the last node doesn't walk the whole list for every frame
+    ID3v2_FrameList* last = tag->frames;
     int frames_size = 0;
     while (tag_cs->cursor < tag->header->tag_size)
     {
@@ -73,7 +75,8 @@ ID3v2_Tag* Tag_parse(CharStream* tag_cs)
             break;
         }
 
-        FrameList_add_frame(tag->frames, current_frame);
+        FrameList_add_frame(last, current_frame);
+        if (last->next != NULL) last = last->next;
         frames_size += current_frame->header->size + ID3v2_FRAME_HEADER_LENGTH;
     }
 

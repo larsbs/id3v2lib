@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "assertion_utils.h"
 #include "id3v2lib.h"
@@ -300,6 +301,53 @@ static void multiple_strings_test()
     printf("PARSE TEST MULTIPLE STRINGS: OK\n");
 }
 
+static void many_frames_test()
+{
+    const char frame[] = "XXXX\x00\x00\x00\x01\x00\x00" "A";
+    const int frame_size = sizeof(frame) - 1;
+    const int frame_count = 100000;
+    const int tag_size = frame_count * frame_size;
+    char* buffer = (char*) calloc(ID3v2_TAG_HEADER_LENGTH + tag_size, sizeof(char));
+
+    memcpy(buffer, "ID3\x03", 4);
+    buffer[6] = (tag_size >> 21) & 0x7F;
+    buffer[7] = (tag_size >> 14) & 0x7F;
+    buffer[8] = (tag_size >> 7) & 0x7F;
+    buffer[9] = tag_size & 0x7F;
+
+    for (int i = 0; i < frame_count; i++)
+    {
+        memcpy(buffer + ID3v2_TAG_HEADER_LENGTH + i * frame_size, frame, frame_size);
+    }
+
+    // The last one is a title, to check that every frame is reachable in the right order
+    memcpy(buffer + ID3v2_TAG_HEADER_LENGTH + tag_size - frame_size, "TIT2", 4);
+
+    const clock_t start = clock();
+    ID3v2_Tag* tag = ID3v2_read_tag_from_buffer(buffer, ID3v2_TAG_HEADER_LENGTH + tag_size);
+    const double seconds = (double) (clock() - start) / CLOCKS_PER_SEC;
+    free(buffer);
+
+    // It took minutes when adding a frame walked the whole list
+    assert(seconds < 5);
+
+    int count = 0;
+    ID3v2_FrameList* last = tag->frames;
+
+    while (last->next != NULL)
+    {
+        count++;
+        last = last->next;
+    }
+
+    assert(count == frame_count - 1);
+    assert(last->start == tag->frames);
+    assert(last->frame == (ID3v2_Frame*) ID3v2_Tag_get_title_frame(tag));
+    ID3v2_Tag_free(tag);
+
+    printf("PARSE TEST MANY FRAMES: OK\n");
+}
+
 static void unknown_frames_test()
 {
     // Their ids start like the ones of comments and pictures, but they're different frames
@@ -473,6 +521,7 @@ void parse_test_main()
     truncated_tag_test();
     tag_size_test();
     multiple_strings_test();
+    many_frames_test();
     unknown_frames_test();
     extended_header_test();
     text_encoding_test();
