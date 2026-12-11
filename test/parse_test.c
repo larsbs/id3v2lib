@@ -183,6 +183,48 @@ static void malformed_frames_test()
     printf("PARSE TEST MALFORMED FRAMES: OK\n");
 }
 
+static void truncated_tag_test()
+{
+    // Buffers that end before the tag header does
+    char* buffer = (char*) malloc(2 * sizeof(char));
+    memcpy(buffer, "ID", 2);
+    assert(ID3v2_read_tag_from_buffer(buffer, 2) == NULL);
+    free(buffer);
+
+    buffer = (char*) malloc(9 * sizeof(char));
+    memcpy(buffer, "ID3\x03\x00\x00\x00\x00\x00", 9);
+    assert(ID3v2_read_tag_from_buffer(buffer, 9) == NULL);
+    free(buffer);
+
+    // A file that ends right after a header that announces a big tag
+    FILE* fp = fopen(EDITED_FILE, "wb");
+    fwrite("ID3\x03\x00\x00\x00\x04\x00\x00", sizeof(char), ID3v2_TAG_HEADER_LENGTH, fp);
+    fclose(fp);
+
+    ID3v2_Tag* tag = ID3v2_read_tag(EDITED_FILE);
+    assert(tag != NULL);
+    assert(tag->header->tag_size == 0);
+    assert(tag->frames->frame == NULL);
+    ID3v2_Tag_free(tag);
+    remove(EDITED_FILE);
+
+    // The same, but it ends in the middle of the second frame
+    fp = fopen(EDITED_FILE, "wb");
+    const char truncated_tag[] =
+        "ID3\x03\x00\x00\x00\x04\x00\x00" TITLE_FRAME "\x00" "TALB\x00\x00";
+    fwrite(truncated_tag, sizeof(char), sizeof(truncated_tag) - 1, fp);
+    fclose(fp);
+
+    tag = ID3v2_read_tag(EDITED_FILE);
+    assert_title(tag, "Title");
+    assert(ID3v2_Tag_get_album_frame(tag) == NULL);
+    assert(tag->header->tag_size == 23);
+    ID3v2_Tag_free(tag);
+    remove(EDITED_FILE);
+
+    printf("PARSE TEST TRUNCATED TAG: OK\n");
+}
+
 static void tag_size_test()
 {
     // Terminating the strings makes the frames bigger than the original tag
@@ -476,6 +518,7 @@ void parse_test_main()
     unterminated_text_test();
     unterminated_comment_test();
     malformed_frames_test();
+    truncated_tag_test();
     tag_size_test();
     multiple_strings_test();
     many_frames_test();
