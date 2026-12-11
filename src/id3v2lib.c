@@ -122,6 +122,42 @@ void ID3v2_write_tag(const char* file_name, ID3v2_Tag* tag)
         existing_tag_header != NULL ? existing_tag_header->tag_size + ID3v2_TAG_HEADER_LENGTH : 0;
     free(existing_tag_header);
 
+    int frames_size = 0;
+
+    ID3v2_FrameList* frames = tag->frames;
+
+    while (frames != NULL && frames->frame != NULL)
+    {
+        frames_size += frames->frame->header->size + ID3v2_FRAME_HEADER_LENGTH;
+        frames = frames->next;
+    }
+
+    // If the frames fit in the tag that the file already has, the padding takes whatever is left
+    // and the audio doesn't have to be moved. Unless that leaves more padding than the tag had
+    const int max_padding_size = tag->padding_size > ID3v2_TAG_DEFAULT_PADDING_LENGTH
+                                     ? tag->padding_size
+                                     : ID3v2_TAG_DEFAULT_PADDING_LENGTH;
+    const int available_size = original_size - ID3v2_TAG_HEADER_LENGTH - frames_size;
+    const bool fits_in_place = available_size >= 0 && available_size <= max_padding_size;
+
+    tag->padding_size = fits_in_place ? available_size : max_padding_size;
+    tag->header->tag_size = frames_size + tag->padding_size;
+    CharStream* tag_cs = Tag_to_char_stream(tag);
+
+    if (fits_in_place)
+    {
+        FILE* dest_fp = fopen(file_name, "r+b");
+
+        if (dest_fp != NULL)
+        {
+            fwrite(tag_cs->stream, sizeof(char), tag_cs->size, dest_fp);
+            fclose(dest_fp);
+        }
+
+        CharStream_free(tag_cs);
+        return;
+    }
+
     // Perform operations on a temp file in case things go wrong
     FILE* dest_fp = fopen(file_name, "r+b");
     FILE* temp_fp = tmpfile();
@@ -130,16 +166,9 @@ void ID3v2_write_tag(const char* file_name, ID3v2_Tag* tag)
     {
         if (dest_fp != NULL) fclose(dest_fp);
         if (temp_fp != NULL) fclose(temp_fp);
+        CharStream_free(tag_cs);
         return;
     }
-
-    const int extra_padding_length = clamp_int(
-        ID3v2_TAG_DEFAULT_PADDING_LENGTH - tag->padding_size,
-        0,
-        ID3v2_TAG_DEFAULT_PADDING_LENGTH
-    );
-    tag->padding_size += extra_padding_length;
-    CharStream* tag_cs = Tag_to_char_stream(tag);
 
     // First write the tag to the temp file
     const bool is_tag_written =

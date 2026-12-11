@@ -25,6 +25,11 @@ typedef struct _ID3v2_Tag
     int padding_size;
 } ID3v2_Tag;
 
+/**
+ * The tag takes ownership of the header. If it's NULL, an empty one is created. The tag is
+ * written with at least ID3v2_TAG_DEFAULT_PADDING_LENGTH bytes of padding, or padding_size
+ * if it's bigger.
+ */
 ID3v2_Tag* ID3v2_Tag_new(ID3v2_TagHeader* header, const int padding_size);
 ID3v2_Tag* ID3v2_Tag_new_empty();
 void ID3v2_Tag_free(ID3v2_Tag* tag);
