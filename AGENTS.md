@@ -18,6 +18,8 @@ Coding preferences and guidelines for AI agents.
 | `test/`                      | `assert`-based tests, with fixtures in `test/extra/`            |
 | `fuzz/`                      | libFuzzer target for the tag parser                             |
 | `.github/workflows/ci.yml`   | CI: tests, sanitizers and fuzzing on every PR                   |
+| `.github/workflows/release.yml` | Creates the GitHub Release when a version tag is pushed      |
+| `CHANGELOG.md`               | Changes of every release, the source of the release notes       |
 
 `dev` is the default branch and the target for PRs.
 
@@ -275,6 +277,16 @@ When the user asks for one:
 - Base the message and the PR description on the actual diff, not on the conversation
 - PRs target `dev`. Say what changed, why, and how it was tested
 - No attribution lines, neither in commits nor in PR descriptions
+
+### Releases
+
+Only when the user asks for one. `dev` has what will be released, `master` always points to the last release, and tags are the bare version (`2.2`, no `v`).
+
+1. In a PR to `dev`: set the version in `CMakeLists.txt` and in the compile example of `README.md`, and add the section of the new version to `CHANGELOG.md`, written for users of the library and based on the PRs merged since the last tag
+2. Once it's merged and CI is green on `dev`, fast-forward `master` to it: `git push origin origin/dev:master`
+3. Tag that commit and push the tag: `git tag -a 2.2 -m "id3v2lib 2.2" origin/master && git push origin 2.2`
+
+The tag starts `release.yml`, which runs the whole CI again, checks that the tag is the version in `CMakeLists.txt` and creates the GitHub Release with the notes from `CHANGELOG.md`. Never create the release by hand, and never move a tag that was already pushed.
 
 ### Selected Text
 
