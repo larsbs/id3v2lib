@@ -21,6 +21,30 @@
 
 #include "frame.private.h"
 
+ID3v2_Frame* Frame_new(const char* id, const char* flags, const int size, const char* data)
+{
+    if (size <= 0) return NULL;
+
+    // Text, comment and apic frames have their own structs, so the data has to be parsed. The
+    // version only affects how the size is encoded, any of them works if it's the same in both
+    const int id3_major_version = 3;
+    ID3v2_FrameHeader* header = FrameHeader_new(id, flags, size);
+    CharStream* header_cs = FrameHeader_to_char_stream(header, id3_major_version);
+    CharStream* frame_cs = CharStream_new(size + ID3v2_FRAME_HEADER_LENGTH);
+
+    CharStream_write(frame_cs, header_cs->stream, ID3v2_FRAME_HEADER_LENGTH);
+    CharStream_write(frame_cs, data, size);
+    CharStream_seek(frame_cs, 0, SEEK_SET);
+
+    ID3v2_Frame* frame = Frame_parse(frame_cs, id3_major_version);
+
+    FrameHeader_free(header);
+    CharStream_free(header_cs);
+    CharStream_free(frame_cs);
+
+    return frame;
+}
+
 ID3v2_Frame* Frame_parse(CharStream* frame_cs, int id3_major_version)
 {
     ID3v2_FrameHeader* header = FrameHeader_parse(frame_cs, id3_major_version);

@@ -461,6 +461,16 @@ void ID3v2_Tag_set_album_cover(
     );
 }
 
+void ID3v2_Tag_add_binary_frame(ID3v2_Tag* tag, ID3v2_BinaryFrameInput* input)
+{
+    ID3v2_Frame* new_frame = Frame_new(input->id, input->flags, input->size, input->data);
+
+    if (new_frame == NULL) return;
+
+    FrameList_add_frame(tag->frames, new_frame);
+    tag->header->tag_size += new_frame->header->size + ID3v2_FRAME_HEADER_LENGTH;
+}
+
 void ID3v2_Tag_free(ID3v2_Tag* tag)
 {
     ID3v2_TagHeader_free(tag->header);
