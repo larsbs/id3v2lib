@@ -387,7 +387,8 @@ void v24_tag_test()
         &(ID3v2_CommentFrameInput){
             .flags = "\0\0",
             .language = "eng",
-            .short_description = EMPTY_UNICODE_STR,
+            // An ISO comment gets an ISO description, other programs can't read them mixed
+            .short_description = "",
             .comment = text,
         }
     );
