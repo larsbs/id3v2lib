@@ -34,6 +34,24 @@ static int get_frames_size(ID3v2_Tag* tag)
     return size;
 }
 
+static void unicode_utils_test()
+{
+    // A string that can't be modified is a valid input
+    const char* text = "Text";
+    char* unicode_text = ID3v2_to_unicode(text);
+    assert(memcmp(unicode_text, "\xFF\xFE" "T\x00" "e\x00" "x\x00" "t\x00\x00", 12) == 0);
+    free(unicode_text);
+
+    // With a BOM there's nothing to convert, so it's the same string
+    const char* empty_text = ID3v2_EMPTY_UNICODE_STR;
+    assert(ID3v2_to_unicode(empty_text) == empty_text);
+
+    // The old name is still there
+    assert(memcmp(EMPTY_UNICODE_STR, ID3v2_EMPTY_UNICODE_STR, 4) == 0);
+
+    printf("SET TEST UNICODE UTILS: OK\n");
+}
+
 void edit_test()
 {
     // Clone the file to not having to modify the original
@@ -651,6 +669,7 @@ static void missing_file_test()
 
 void set_test_main()
 {
+    unicode_utils_test();
     edit_test();
     new_tag_test();
     text_frame_id_test();

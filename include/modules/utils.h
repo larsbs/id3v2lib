@@ -10,14 +10,20 @@
 #ifndef id3v2lib_utils_h
 #define id3v2lib_utils_h
 
-#define EMPTY_UNICODE_STR "\xFF\xFE\x00\x00"
+#define ID3v2_EMPTY_UNICODE_STR "\xFF\xFE\x00\x00"
+
+// Old name, kept so existing programs keep compiling
+#define EMPTY_UNICODE_STR ID3v2_EMPTY_UNICODE_STR
 
 /**
  * Turns an iso string (one byte per character) into an
  * utf-16 string (two byes per character). Takes care of
  * adding the UTF BOM and string termination characters.
+ *
+ * If the string already has a BOM, the same pointer is returned instead of a
+ * new string. Otherwise, freeing the result is responsibility of the calling routine.
  */
-char* ID3v2_to_unicode(char* string);
+char* ID3v2_to_unicode(const char* string);
 
 /**
  * Correctly computes the length of unicode strings as well

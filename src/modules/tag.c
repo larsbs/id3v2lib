@@ -467,7 +467,7 @@ void ID3v2_Tag_set_album_cover(
         &(ID3v2_ApicFrameInput){
             .flags = "\0\0",
             .mime_type = mime_type,
-            .description = EMPTY_UNICODE_STR,
+            .description = ID3v2_EMPTY_UNICODE_STR,
             .picture_size = size,
             .picture_type = ID3v2_PIC_TYPE_FRONT_COVER,
             .data = data,

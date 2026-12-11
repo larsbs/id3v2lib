@@ -18,12 +18,12 @@
 
 #define BOM_LENGTH 2
 
-char* ID3v2_to_unicode(char* string)
+char* ID3v2_to_unicode(const char* string)
 {
     if (string_has_bom(string))
     {
         // Nothing to do, already an unicode string
-        return string;
+        return (char*) string;
     }
 
     const int str_termination_size = 2;
