@@ -94,6 +94,13 @@ CharStream* ApicFrame_to_char_stream(ID3v2_ApicFrame* frame, const int id3_major
     CharStream* frame_header_cs = FrameHeader_to_char_stream(frame->header, id3_major_version);
     CharStream* frame_cs = CharStream_new(frame->header->size + ID3v2_FRAME_HEADER_LENGTH);
 
+    if (frame_header_cs == NULL || frame_cs == NULL)
+    {
+        CharStream_free(frame_header_cs);
+        CharStream_free(frame_cs);
+        return NULL;
+    }
+
     // Header
     CharStream_write(frame_cs, frame_header_cs->stream, frame_header_cs->size);
     CharStream_free(frame_header_cs);

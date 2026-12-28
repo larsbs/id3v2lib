@@ -18,7 +18,17 @@
 CharStream* CharStream_new(const int size)
 {
     CharStream* cs = (CharStream*) malloc(sizeof(CharStream));
+
+    if (cs == NULL) return NULL;
+
     cs->stream = (char*) calloc(size, sizeof(char));
+
+    if (cs->stream == NULL)
+    {
+        free(cs);
+        return NULL;
+    }
+
     cs->cursor = 0;
     cs->size = size;
     return cs;
@@ -95,6 +105,8 @@ void CharStream_seek(CharStream* cs, const int offset, const int whence)
 
 void CharStream_free(CharStream* cs)
 {
+    if (cs == NULL) return;
+
     free(cs->stream);
     free(cs);
 }

@@ -99,6 +99,8 @@ char* itob(int integer)
     int size = 4;
     char* result = (char*) malloc(sizeof(char) * size);
 
+    if (result == NULL) return NULL;
+
     // Shifting gives the same bytes on little and big endian hosts
     for (int i = 0; i < size; i++)
     {
