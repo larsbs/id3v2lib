@@ -93,6 +93,14 @@ ID3v2_Tag* Tag_parse(CharStream* tag_cs)
 CharStream* Tag_to_char_stream(ID3v2_Tag* tag)
 {
     CharStream* tag_cs = CharStream_new(tag->header->tag_size + ID3v2_TAG_HEADER_LENGTH);
+    char* size_bytes = itob(syncint_encode(tag->header->tag_size));
+
+    if (tag_cs == NULL || size_bytes == NULL)
+    {
+        CharStream_free(tag_cs);
+        free(size_bytes);
+        return NULL;
+    }
 
     // Write header
     CharStream_write(tag_cs, tag->header->identifier, ID3v2_TAG_HEADER_IDENTIFIER_LENGTH);
@@ -103,7 +111,6 @@ CharStream* Tag_to_char_stream(ID3v2_Tag* tag)
     const char flags = tag->header->flags & ~ID3v2_TAG_HEADER_EXTENDED_HEADER_FLAG;
     CharStream_write(tag_cs, &flags, ID3v2_TAG_HEADER_FLAGS_LENGTH);
 
-    char* size_bytes = itob(syncint_encode(tag->header->tag_size));
     CharStream_write(tag_cs, size_bytes, ID3v2_TAG_HEADER_TAG_SIZE_LENGTH);
     free(size_bytes);
 
@@ -120,7 +127,11 @@ CharStream* Tag_to_char_stream(ID3v2_Tag* tag)
     {
         CharStream* frame_cs = Frame_to_char_stream(frames->frame, tag->header->major_version);
 
-        if (frame_cs == NULL) exit(1);
+        if (frame_cs == NULL)
+        {
+            CharStream_free(tag_cs);
+            return NULL;
+        }
 
         CharStream_write(tag_cs, frame_cs->stream, frame_cs->size);
         CharStream_free(frame_cs);

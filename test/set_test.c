@@ -559,6 +559,105 @@ static void binary_frame_test(const char* file, const int major_version)
     printf("SET TEST BINARY FRAME: OK\n");
 }
 
+static void write_to_buffer_test(const int major_version)
+{
+    int size = -1;
+    ID3v2_Tag* tag = ID3v2_Tag_new_empty();
+    tag->header->major_version = major_version;
+
+    // Empty tag
+    char* buffer = ID3v2_write_tag_to_buffer(tag, &size);
+    assert(buffer != NULL);
+    assert(size == ID3v2_TAG_HEADER_LENGTH);
+    assert(memcmp(buffer, "ID3", ID3v2_TAG_HEADER_IDENTIFIER_LENGTH) == 0);
+    free(buffer);
+
+    // Sizes over 127 are the ones that change when they're encoded as syncsafe integers
+    char private_data[300];
+    memset(private_data, 0xFF, 300);
+
+    ID3v2_Tag_set_title(tag, "Title");
+    ID3v2_Tag_set_artist(tag, "\xFF\xFE" "A\x00" "B\x00\x00");
+    ID3v2_Tag_set_comment(tag, "eng", "Comment");
+    ID3v2_Tag_set_album_cover(tag, ID3v2_MIME_TYPE_PNG, 300, private_data);
+    add_binary_frame(tag, "PRIV", private_data, 300);
+
+    buffer = ID3v2_write_tag_to_buffer(tag, &size);
+    assert(buffer != NULL);
+    assert(size == ID3v2_TAG_HEADER_LENGTH + get_frames_size(tag));
+
+    ID3v2_Tag* read_tag = ID3v2_read_tag_from_buffer(buffer, size);
+    assert(read_tag != NULL);
+    assert(read_tag->header->major_version == major_version);
+    assert(read_tag->header->tag_size == size - ID3v2_TAG_HEADER_LENGTH);
+    assert_text_frame(
+        ID3v2_Tag_get_title_frame(read_tag),
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_TITLE_FRAME_ID,
+            .flags = "\0\0",
+            .text = "Title",
+        }
+    );
+    assert_text_frame(
+        ID3v2_Tag_get_artist_frame(read_tag),
+        &(ID3v2_TextFrameInput){
+            .id = ID3v2_ARTIST_FRAME_ID,
+            .flags = "\0\0",
+            .text = "\xFF\xFE" "A\x00" "B\x00\x00",
+        }
+    );
+    assert_comment_frame(
+        ID3v2_Tag_get_comment_frame(read_tag),
+        &(ID3v2_CommentFrameInput){
+            .flags = "\0\0",
+            .language = "eng",
+            .short_description = "",
+            .comment = "Comment",
+        }
+    );
+    assert_apic_frame(
+        ID3v2_Tag_get_album_cover_frame(read_tag),
+        &(ID3v2_ApicFrameInput){
+            .flags = "\0\0",
+            .mime_type = ID3v2_MIME_TYPE_PNG,
+            .description = ID3v2_EMPTY_UNICODE_STR,
+            .picture_type = ID3v2_PIC_TYPE_FRONT_COVER,
+            .data = private_data,
+            .picture_size = 300,
+        }
+    );
+    assert_binary_frame(ID3v2_Tag_get_frame(read_tag, "PRIV"), private_data, 300);
+    ID3v2_Tag_free(read_tag);
+    free(buffer);
+
+    // The file has the same bytes, plus the padding that is added to it
+    clone_file(NO_TAG_FILE, EDITED_FILE);
+    ID3v2_write_tag(EDITED_FILE, tag);
+    buffer = ID3v2_write_tag_to_buffer(tag, &size);
+    assert(buffer != NULL);
+    assert(size == ID3v2_TAG_HEADER_LENGTH + tag->header->tag_size);
+
+    char* file_buffer = (char*) malloc(size * sizeof(char));
+    FILE* fp = fopen(EDITED_FILE, "rb");
+    assert(fread(file_buffer, sizeof(char), size, fp) == (size_t) size);
+    fclose(fp);
+    assert(memcmp(file_buffer, buffer, size) == 0);
+    free(file_buffer);
+    free(buffer);
+
+    // One byte more than what fits in the size of a tag
+    tag->header->tag_size = 0x10000000;
+    assert(ID3v2_write_tag_to_buffer(tag, &size) == NULL);
+    assert(size == 0);
+    assert(ID3v2_write_tag_to_buffer(NULL, &size) == NULL);
+
+    // Clean up
+    remove(EDITED_FILE);
+    ID3v2_Tag_free(tag);
+
+    printf("SET TEST WRITE TO BUFFER: OK\n");
+}
+
 static long get_file_size(const char* file_name)
 {
     FILE* fp = fopen(file_name, "rb");
@@ -677,6 +776,8 @@ void set_test_main()
     binary_frame_test(NO_TAG_FILE, 3);
     binary_frame_test(NO_TAG_FILE, 4);
     binary_frame_test(ORIGINAL_FILE, 3);
+    write_to_buffer_test(3);
+    write_to_buffer_test(4);
     missing_file_test();
     padding_test();
 }

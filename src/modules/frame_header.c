@@ -70,9 +70,16 @@ ID3v2_FrameHeader* FrameHeader_parse(CharStream* header_cs, const int id3_major_
 CharStream* FrameHeader_to_char_stream(ID3v2_FrameHeader* header, const int id3_major_version)
 {
     CharStream* header_cs = CharStream_new(ID3v2_FRAME_HEADER_LENGTH);
+    char* size_bytes = itob(id3_major_version == 4 ? syncint_encode(header->size) : header->size);
+
+    if (header_cs == NULL || size_bytes == NULL)
+    {
+        CharStream_free(header_cs);
+        free(size_bytes);
+        return NULL;
+    }
 
     CharStream_write(header_cs, header->id, ID3v2_FRAME_HEADER_ID_LENGTH);
-    char* size_bytes = itob(id3_major_version == 4 ? syncint_encode(header->size) : header->size);
     CharStream_write(header_cs, size_bytes, ID3v2_FRAME_HEADER_SIZE_LENGTH);
     free(size_bytes);
     CharStream_write(header_cs, (const char*) &header->flags, ID3v2_FRAME_HEADER_FLAGS_LENGTH);

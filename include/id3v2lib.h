@@ -35,6 +35,13 @@ ID3v2_Tag* ID3v2_read_tag_from_buffer(const char* tag_buffer, const int buffer_s
 
 void ID3v2_write_tag(const char* file_name, ID3v2_Tag* tag);
 
+/**
+ * Returns the tag with the same bytes it has in a file and stores their amount in buffer_size.
+ * If it can't be written, it returns NULL and buffer_size is 0. Only the padding that the tag
+ * already has is written. Freeing the buffer is responsibility of the calling routine.
+ */
+char* ID3v2_write_tag_to_buffer(ID3v2_Tag* tag, int* buffer_size);
+
 void ID3v2_delete_tag(const char* file_name);
 
 #ifdef __cplusplus

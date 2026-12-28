@@ -124,6 +124,9 @@ Alternatively, there's another set of functions that will take a buffer as an ar
 
  * `ID3v2_TagHeader* ID3v2_read_tag_header_from_buffer(const char* buffer)`
  * `ID3v2_Tag* ID3v2_read_tag_from_buffer(const char* buffer, const int size)`
+ * `char* ID3v2_write_tag_to_buffer(ID3v2_Tag* tag, int* buffer_size)`
+
+The buffer that `ID3v2_write_tag_to_buffer` returns has to be freed. It's `NULL` if the tag couldn't be written.
 
 ### Tag Functions
 

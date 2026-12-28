@@ -108,6 +108,14 @@ CharStream* Frame_to_char_stream(ID3v2_Frame* frame, const int id3_major_version
         // Unknown frame type, dump whatever we have in memory for that frame
         CharStream* frame_cs = CharStream_new(frame->header->size + ID3v2_FRAME_HEADER_LENGTH);
         CharStream* header_cs = FrameHeader_to_char_stream(frame->header, id3_major_version);
+
+        if (frame_cs == NULL || header_cs == NULL)
+        {
+            CharStream_free(frame_cs);
+            CharStream_free(header_cs);
+            return NULL;
+        }
+
         CharStream_write(frame_cs, header_cs->stream, ID3v2_FRAME_HEADER_LENGTH);
         CharStream_free(header_cs);
         CharStream_write(frame_cs, frame->data, frame->header->size);

@@ -21,6 +21,8 @@
 #include "id3v2lib.h"
 
 #define COPY_BUFFER_LENGTH 4096
+// Syncsafe integers only have 28 bits
+#define MAX_TAG_SIZE 0x0FFFFFFF
 
 /**
  * Copies everything from the current position of src to the current position of dest.
@@ -144,6 +146,8 @@ void ID3v2_write_tag(const char* file_name, ID3v2_Tag* tag)
     tag->header->tag_size = frames_size + tag->padding_size;
     CharStream* tag_cs = Tag_to_char_stream(tag);
 
+    if (tag_cs == NULL) return;
+
     if (fits_in_place)
     {
         FILE* dest_fp = fopen(file_name, "r+b");
@@ -186,6 +190,24 @@ void ID3v2_write_tag(const char* file_name, ID3v2_Tag* tag)
     if (is_audio_copied) replace_file_contents(file_name, temp_fp);
 
     fclose(temp_fp);
+}
+
+char* ID3v2_write_tag_to_buffer(ID3v2_Tag* tag, int* buffer_size)
+{
+    *buffer_size = 0;
+
+    if (tag == NULL || tag->header->tag_size > MAX_TAG_SIZE) return NULL;
+
+    CharStream* tag_cs = Tag_to_char_stream(tag);
+
+    if (tag_cs == NULL) return NULL;
+
+    // The calling routine takes the bytes, so only the struct is freed
+    char* buffer = tag_cs->stream;
+    *buffer_size = tag_cs->size;
+    free(tag_cs);
+
+    return buffer;
 }
 
 void ID3v2_delete_tag(const char* file_name)
